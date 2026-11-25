@@ -55,8 +55,6 @@ function verificar_sesion_valida(req, res, next) {
 
 }
 
-
-
 app.post('/reservas/login', async (req, res) => {
 
   const correo = req.body.correo
@@ -135,6 +133,116 @@ app.post('/reservas/cerrarSesion', (req, res) => {
   })
 
 })
+
+app.get('/reservas/pedir_usuarios', verificar_es_administrador, (req, res) => {
+
+  const consulta_usuarios = db.prepare(`
+    SELECT usu_id, usu_nombre, usu_correo, usu_rol
+    FROM USUARIOS
+    WHERE usu_rol IN ('D', 'E')
+  `)
+
+  const usuarios_obtenidos = consulta_usuarios.all()
+
+  res.json(usuarios_obtenidos)
+
+})
+
+
+app.post('/reservas/crear_usuarios', verificar_es_administrador, async (req, res) => {
+
+  const nombre_nuevo = req.body.nombre
+  const correo_nuevo = req.body.correo
+  const contrasenia_nueva = req.body.contrasena
+  const rol_nuevo = req.body.rol
+
+  if (!nombre_nuevo || !correo_nuevo || !contrasenia_nueva || !rol_nuevo) {
+    return res.status(400).json({
+      mensaje: 'Todos los campos son obligatorios'
+    })
+  }
+
+  if (rol_nuevo !== 'D' && rol_nuevo !== 'E') {
+    return res.status(400).json({
+      mensaje: 'El rol no es válido'
+    })
+  }
+
+  const consultar_existe_usuario = db.prepare(`
+    SELECT usu_id
+    FROM USUARIOS
+    WHERE usu_correo = ?
+  `)
+
+  const usuario_existente = consultar_existe_usuario.get(correo_nuevo)
+
+  if (usuario_existente) {
+    return res.status(409).json({
+      mensaje: 'El correo electrónico ya está registrado'
+    })
+  }
+
+  const contrasenia_nueva_hash = await bcrypt.hash(contrasenia_nueva, 10)
+
+  const consulta_insertar = db.prepare(`
+    INSERT INTO USUARIOS
+    (usu_nombre, usu_correo, usu_password, usu_rol)
+    VALUES (?, ?, ?, ?)
+  `)
+
+  consulta_insertar.run(nombre_nuevo, correo_nuevo, contrasenia_nueva_hash, rol_nuevo)
+
+  res.status(201).json({
+    mensaje: 'Usuario registrado correctamente'
+  })
+
+})
+
+app.delete('/reservas/eliminar_usuarios', verificar_es_administrador, (req, res) => {
+
+  const correo_a_eliminar = req.body.correo
+
+  if (!correo_a_eliminar) {
+    return res.status(400).json({
+      mensaje: 'Ingrese el correo del usuario que desea eliminar'
+    })
+  }
+
+  const consulta_usuario = db.prepare(`
+    SELECT usu_id
+    FROM USUARIOS
+    WHERE usu_correo = ?
+    AND usu_rol IN ('D', 'E')
+  `)
+
+  const usuario_encontrado = consulta_usuario.get(correo_a_eliminar)
+
+  if (!usuario_encontrado) {
+    return res.status(404).json({
+      mensaje: 'No se encontró un estudiante o docente con ese correo'
+    })
+  }
+
+  const consulta_eliminar = db.prepare(`
+    DELETE FROM USUARIOS
+    WHERE usu_id = ?
+  `)
+
+  try {
+    consulta_eliminar.run(usuario_encontrado.usu_id)
+
+    res.json({
+      mensaje: 'Usuario eliminado correctamente'
+    })
+
+  } catch (error) {
+    res.status(409).json({
+      mensaje: 'No se puede eliminar el usuario porque tiene registros relacionados'
+    })
+  }
+
+})
+
 
 
 app.listen(3000, () => {
