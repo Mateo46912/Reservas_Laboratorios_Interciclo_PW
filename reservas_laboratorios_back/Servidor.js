@@ -25,6 +25,38 @@ app.use(session({
 
 
 
+function verificar_es_administrador(req, res, next) {
+
+  if (!req.session.usuarioId) {
+    return res.status(401).json({
+      mensaje: 'Debe iniciar sesión'
+    })
+  }
+
+  if (req.session.rol !== 'A') {
+    return res.status(403).json({
+      mensaje: 'No tiene permisos de administrador'
+    })
+  }
+
+  next()
+
+}
+
+function verificar_sesion_valida(req, res, next) {
+
+  if (!req.session.usuarioId) {
+    return res.status(401).json({
+      mensaje: 'Debe iniciar sesión'
+    })
+  }
+
+  next()
+
+}
+
+
+
 app.post('/reservas/login', async (req, res) => {
 
   const correo = req.body.correo
