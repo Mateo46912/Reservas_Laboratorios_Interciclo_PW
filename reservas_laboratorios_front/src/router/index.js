@@ -2,8 +2,10 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import LoginView from '../Views/LoginView.vue'
 import EstudianteView from '../Views/EstudiantesView.vue'
-import AdminView from '../Views/AdministradorView.vue'
 import DocenteView from '../Views/DocenteView.vue'
+import Adm_UsuariosView from '../Views/Adm_UsuariosView.vue'
+import Adm_EquiposView from '../Views/Adm_EquiposView.vue'
+import AdministradorView from '../Views/AdministradorView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -23,7 +25,7 @@ const router = createRouter({
     },
     {
       path: '/admin',
-      component: AdminView,
+      component: AdministradorView,
       meta: { rol: 'A' },
     },
     {
@@ -31,15 +33,23 @@ const router = createRouter({
       component: DocenteView,
       meta: { rol: 'D' },
     },
+    {
+      path: '/admin/usuarios',
+      component: Adm_UsuariosView,
+      meta: { rol: 'A' },
+    },
+    {
+      path: '/admin/equipos',
+      component: Adm_EquiposView,
+      meta: { rol: 'A' },
+    },
   ],
 })
 
-
 router.beforeEach(async (to) => {
-
   try {
     const respuesta = await fetch('http://localhost:3000/reservas/sesion', {
-      credentials: 'include'
+      credentials: 'include',
     })
 
     if (!respuesta.ok) {
@@ -88,7 +98,6 @@ router.beforeEach(async (to) => {
     }
 
     return true
-
   } catch (error) {
     if (to.meta.rol) {
       return '/login'
@@ -96,8 +105,6 @@ router.beforeEach(async (to) => {
 
     return true
   }
-
 })
-
 
 export default router

@@ -283,6 +283,79 @@ app.put("/reservas/actualizar_usuarios", verificar_es_administrador, (req, res) 
   });
 });
 
+app.get("/reservas/obtener_equipos", verificar_es_administrador, (req, res) => {
+  const consulta_equipos = db.prepare(`
+    SELECT equ_codigo, equ_tipo, lab_nombre, equ_estado
+    FROM EQUIPOS
+    INNER JOIN LABORATORIOS
+    ON EQUIPOS.lab_id = LABORATORIOS.lab_id
+  `);
+
+  const equipos_obtenidos = consulta_equipos.all();
+
+  res.json(equipos_obtenidos);
+});
+
+app.post("/reservas/crear_equipos", verificar_es_administrador, (req, res) => {
+  const codigo_nuevo = req.body.codigo;
+  const tipo_nuevo = req.body.tipo;
+  const laboratorio_nuevo = req.body.laboratorio;
+  const estado_nuevo = req.body.estado;
+
+  if (!codigo_nuevo || !tipo_nuevo || !laboratorio_nuevo || !estado_nuevo) {
+    return res.status(400).json({
+      mensaje: "Complete todos los campos",
+    });
+  }
+
+  if (estado_nuevo !== "Operativo" && estado_nuevo !== "Dañado" && estado_nuevo !== "En reparación") {
+    return res.status(400).json({
+      mensaje: "El estado del equipo no es válido",
+    });
+  }
+
+  const consulta_codigo = db.prepare(`
+    SELECT equ_id
+    FROM EQUIPOS
+    WHERE equ_codigo = ?
+  `);
+
+  const equipo_existente = consulta_codigo.get(codigo_nuevo);
+
+  if (equipo_existente) {
+    return res.status(409).json({
+      mensaje: "El código del equipo ya está registrado",
+    });
+  }
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_existente = consulta_laboratorio.get(laboratorio_nuevo);
+
+  if (!laboratorio_existente) {
+    return res.status(404).json({
+      mensaje: "El laboratorio seleccionado no existe",
+    });
+  }
+
+  const consulta_insertar = db.prepare(`
+    INSERT INTO EQUIPOS
+    (equ_codigo, equ_tipo, lab_id, equ_estado)
+    VALUES (?, ?, ?, ?)
+  `);
+
+  consulta_insertar.run(codigo_nuevo, tipo_nuevo,
+     laboratorio_nuevo, estado_nuevo);
+
+  res.status(201).json({
+    mensaje: "Equipo registrado correctamente",
+  });
+});
+
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
 });
