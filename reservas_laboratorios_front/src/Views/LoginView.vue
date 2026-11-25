@@ -14,6 +14,7 @@ async function Ejecutar_Inicio_Sesion() {
       headers: {
         'Content-Type': 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify({
         correo: correo.value,
         contrasena: contrasena.value,

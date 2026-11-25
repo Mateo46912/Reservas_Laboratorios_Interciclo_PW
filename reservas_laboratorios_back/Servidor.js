@@ -2,11 +2,26 @@ const express = require('express')
 const cors = require('cors')
 const bcrypt = require('bcryptjs')
 const db = require('./Base_De_Datos/conexion')
+const session = require('express-session')
 
 const app = express()
 
-app.use(cors())
+app.use(cors({
+  origin: 'http://localhost:5173',
+  credentials: true
+}))
 app.use(express.json())
+
+app.use(session({
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: 1000 * 60 * 60 * 2
+  }
+}))
 
 
 
@@ -46,8 +61,45 @@ app.post('/reservas/login', async (req, res) => {
     })
   }
 
+  req.session.usuarioId = usuario.usu_id
+  req.session.rol = usuario.usu_rol
+
   res.json({
     rol: usuario.usu_rol
+  })
+
+})
+
+app.get('/reservas/sesion', (req, res) => {
+
+  if (!req.session.usuarioId) {
+    return res.status(401).json({
+      mensaje: 'No ha realizado el inicio de sesión'
+    })
+  }
+
+  res.json({
+    rol: req.session.rol
+  })
+
+})
+
+app.post('/reservas/cerrarSesion', (req, res) => {
+
+  req.session.destroy((error) => {
+
+    if (error) {
+      return res.status(500).json({
+        mensaje: 'No se pudo cerrar la sesión'
+      })
+    }
+
+    res.clearCookie('connect.sid')
+
+    res.json({
+      mensaje: 'Sesión cerrada correctamente'
+    })
+
   })
 
 })
