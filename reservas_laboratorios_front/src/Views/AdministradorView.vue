@@ -10,6 +10,12 @@ const mensaje_error_registro = ref('')
 const correo_usuario_a_eliminar = ref('')
 const mensaje_error_eliminar = ref('')
 
+const correo_usuario_actual = ref('')
+const nombre_usuario_actualizado = ref('')
+const correo_usuario_actualizado = ref('')
+const rol_usuario_actualizado = ref('E')
+const mensaje_error_actualizar = ref('')
+
 function abrir_formulario() {
   mensaje_error_registro.value = ''
   const obtener_dialog_usuario = document.getElementById('dialog_crear_usuario')
@@ -30,6 +36,18 @@ function abrir_formulario_eliminar() {
 function cerrar_formulario_eliminar() {
   const obtener_dialog_eliminar = document.getElementById('dialog_eliminar_usuario')
   obtener_dialog_eliminar.close()
+}
+
+function abrir_formulario_actualizar() {
+  mensaje_error_actualizar.value = ''
+
+  const obtener_dialog_actualizar = document.getElementById('dialog_actualizar_usuario')
+  obtener_dialog_actualizar.showModal()
+}
+
+function cerrar_formulario_actualizar() {
+  const obtener_dialog_actualizar = document.getElementById('dialog_actualizar_usuario')
+  obtener_dialog_actualizar.close()
 }
 
 const usuario_nuevo_nombre = ref('')
@@ -68,6 +86,7 @@ async function obtener_usuarios() {
       return
     }
 
+    mensaje_error.value = ''
     usuarios_obtenidos.value = datos_usuarios
   } catch (error) {
     mensaje_error.value = 'No se pudo conectar con el servidor --> ' + error
@@ -139,9 +158,45 @@ async function eliminar_usuario() {
 
     cerrar_formulario_eliminar()
     obtener_usuarios()
-    
   } catch (error) {
     mensaje_error_eliminar.value = 'No se pudo conectar con el servidor para eliminar el usuario'
+  }
+}
+
+async function actualizar_usuario() {
+  try {
+    const respuesta_actualizar = await fetch('http://localhost:3000/reservas/actualizar_usuarios', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        correo_actual: correo_usuario_actual.value,
+        nombre_nuevo: nombre_usuario_actualizado.value,
+        correo_nuevo: correo_usuario_actualizado.value,
+        rol_nuevo: rol_usuario_actualizado.value,
+      }),
+    })
+
+    const datos_respuesta = await respuesta_actualizar.json()
+
+    if (!respuesta_actualizar.ok) {
+      mensaje_error_actualizar.value = datos_respuesta.mensaje
+      return
+    }
+
+    mensaje_error_actualizar.value = ''
+    correo_usuario_actual.value = ''
+    nombre_usuario_actualizado.value = ''
+    correo_usuario_actualizado.value = ''
+    rol_usuario_actualizado.value = 'E'
+
+    cerrar_formulario_actualizar()
+    obtener_usuarios()
+  } catch (error) {
+    mensaje_error_actualizar.value =
+      'No se pudo conectar con el servidor para actualizar el usuario'
   }
 }
 </script>
@@ -159,6 +214,7 @@ async function eliminar_usuario() {
 
       <button type="button" @click="abrir_formulario">Registrar usuario</button>
       <button type="button" @click="abrir_formulario_eliminar">Eliminar un usuario</button>
+      <button type="button" @click="abrir_formulario_actualizar">Actualizar usuario</button>
 
       <p v-if="mensaje_error">{{ mensaje_error }}</p>
 
@@ -231,6 +287,49 @@ async function eliminar_usuario() {
         <button type="button" @click="cerrar_formulario_eliminar">Cancelar</button>
 
         <button type="submit">Eliminar usuario</button>
+      </form>
+    </dialog>
+
+    <dialog id="dialog_actualizar_usuario" aria-labelledby="titulo_actualizar_usuario">
+      <h2 id="titulo_actualizar_usuario">Actualizar usuario</h2>
+
+      <p>
+        Ingrese el correo actual del usuario que desea actualizar y los nuevos datos que tendra.
+      </p>
+
+      <p v-if="mensaje_error_actualizar">
+        {{ mensaje_error_actualizar }}
+      </p>
+
+      <form @submit.prevent="actualizar_usuario">
+        <label for="correo_usuario_actual">Correo actual del usuario</label>
+        <input id="correo_usuario_actual" type="email" v-model="correo_usuario_actual" required />
+
+        <label for="nombre_usuario_actualizado">Nuevo nombre completo</label>
+        <input
+          id="nombre_usuario_actualizado"
+          type="text"
+          v-model="nombre_usuario_actualizado"
+          required
+        />
+
+        <label for="correo_usuario_actualizado">Nuevo correo electrónico</label>
+        <input
+          id="correo_usuario_actualizado"
+          type="email"
+          v-model="correo_usuario_actualizado"
+          required
+        />
+
+        <label for="rol_usuario_actualizado">Nuevo rol</label>
+        <select id="rol_usuario_actualizado" v-model="rol_usuario_actualizado">
+          <option value="E">Estudiante</option>
+          <option value="D">Docente</option>
+        </select>
+
+        <button type="button" @click="cerrar_formulario_actualizar">Cancelar</button>
+
+        <button type="submit">Guardar cambios</button>
       </form>
     </dialog>
   </main>

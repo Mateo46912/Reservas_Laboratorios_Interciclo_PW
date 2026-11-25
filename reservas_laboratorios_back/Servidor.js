@@ -1,211 +1,192 @@
-const express = require('express')
-const cors = require('cors')
-const bcrypt = require('bcryptjs')
-const db = require('./Base_De_Datos/conexion')
-const session = require('express-session')
+const express = require("express");
+const cors = require("cors");
+const bcrypt = require("bcryptjs");
+const db = require("./Base_De_Datos/conexion");
+const session = require("express-session");
 
-const app = express()
+const app = express();
 
-app.use(cors({
-  origin: 'http://localhost:5173',
-  credentials: true
-}))
-app.use(express.json())
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    credentials: true,
+  }),
+);
+app.use(express.json());
 
-app.use(session({
-  secret: process.env.SESSION_SECRET,
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    httpOnly: true,
-    sameSite: 'lax',
-    maxAge: 1000 * 60 * 60 * 2
-  }
-}))
-
-
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 1000 * 60 * 60 * 2,
+    },
+  }),
+);
 
 function verificar_es_administrador(req, res, next) {
-
   if (!req.session.usuarioId) {
     return res.status(401).json({
-      mensaje: 'Debe iniciar sesión'
-    })
+      mensaje: "Debe iniciar sesión",
+    });
   }
 
-  if (req.session.rol !== 'A') {
+  if (req.session.rol !== "A") {
     return res.status(403).json({
-      mensaje: 'No tiene permisos de administrador'
-    })
+      mensaje: "No tiene permisos de administrador",
+    });
   }
 
-  next()
-
+  next();
 }
 
 function verificar_sesion_valida(req, res, next) {
-
   if (!req.session.usuarioId) {
     return res.status(401).json({
-      mensaje: 'Debe iniciar sesión'
-    })
+      mensaje: "Debe iniciar sesión",
+    });
   }
 
-  next()
-
+  next();
 }
 
-app.post('/reservas/login', async (req, res) => {
-
-  const correo = req.body.correo
-  const contrasena = req.body.contrasena
+app.post("/reservas/login", async (req, res) => {
+  const correo = req.body.correo;
+  const contrasena = req.body.contrasena;
 
   if (!correo || !contrasena) {
     return res.status(400).json({
-      mensaje: 'Ingrese un correo y una contraseña'
-    })
+      mensaje: "Ingrese un correo y una contraseña",
+    });
   }
 
   const consulta = db.prepare(`
     SELECT *
     FROM USUARIOS
     WHERE usu_correo = ?
-  `)
+  `);
 
-  const usuario = consulta.get(correo)
+  const usuario = consulta.get(correo);
 
   if (!usuario) {
     return res.status(401).json({
-      mensaje: 'El correo electronico no esta registrado'
-    })
+      mensaje: "El correo electronico no esta registrado",
+    });
   }
 
-  const coincide = await bcrypt.compare(
-    contrasena,
-    usuario.usu_password
-  )
+  const coincide = await bcrypt.compare(contrasena, usuario.usu_password);
 
   if (!coincide) {
     return res.status(401).json({
-      mensaje: 'La contraseña no es correcta'
-    })
+      mensaje: "La contraseña no es correcta",
+    });
   }
 
-  req.session.usuarioId = usuario.usu_id
-  req.session.rol = usuario.usu_rol
+  req.session.usuarioId = usuario.usu_id;
+  req.session.rol = usuario.usu_rol;
 
   res.json({
-    rol: usuario.usu_rol
-  })
+    rol: usuario.usu_rol,
+  });
+});
 
-})
-
-app.get('/reservas/sesion', (req, res) => {
-
+app.get("/reservas/sesion", (req, res) => {
   if (!req.session.usuarioId) {
     return res.status(401).json({
-      mensaje: 'No ha realizado el inicio de sesión'
-    })
+      mensaje: "No ha realizado el inicio de sesión",
+    });
   }
 
   res.json({
-    rol: req.session.rol
-  })
+    rol: req.session.rol,
+  });
+});
 
-})
-
-app.post('/reservas/cerrarSesion', (req, res) => {
-
+app.post("/reservas/cerrarSesion", (req, res) => {
   req.session.destroy((error) => {
-
     if (error) {
       return res.status(500).json({
-        mensaje: 'No se pudo cerrar la sesión'
-      })
+        mensaje: "No se pudo cerrar la sesión",
+      });
     }
 
-    res.clearCookie('connect.sid')
+    res.clearCookie("connect.sid");
 
     res.json({
-      mensaje: 'Sesión cerrada correctamente'
-    })
+      mensaje: "Sesión cerrada correctamente",
+    });
+  });
+});
 
-  })
-
-})
-
-app.get('/reservas/pedir_usuarios', verificar_es_administrador, (req, res) => {
-
+app.get("/reservas/pedir_usuarios", verificar_es_administrador, (req, res) => {
   const consulta_usuarios = db.prepare(`
     SELECT usu_id, usu_nombre, usu_correo, usu_rol
     FROM USUARIOS
     WHERE usu_rol IN ('D', 'E')
-  `)
+  `);
 
-  const usuarios_obtenidos = consulta_usuarios.all()
+  const usuarios_obtenidos = consulta_usuarios.all();
 
-  res.json(usuarios_obtenidos)
+  res.json(usuarios_obtenidos);
+});
 
-})
-
-
-app.post('/reservas/crear_usuarios', verificar_es_administrador, async (req, res) => {
-
-  const nombre_nuevo = req.body.nombre
-  const correo_nuevo = req.body.correo
-  const contrasenia_nueva = req.body.contrasena
-  const rol_nuevo = req.body.rol
+app.post("/reservas/crear_usuarios", verificar_es_administrador, async (req, res) => {
+  const nombre_nuevo = req.body.nombre;
+  const correo_nuevo = req.body.correo;
+  const contrasenia_nueva = req.body.contrasena;
+  const rol_nuevo = req.body.rol;
 
   if (!nombre_nuevo || !correo_nuevo || !contrasenia_nueva || !rol_nuevo) {
     return res.status(400).json({
-      mensaje: 'Todos los campos son obligatorios'
-    })
+      mensaje: "Todos los campos son obligatorios",
+    });
   }
 
-  if (rol_nuevo !== 'D' && rol_nuevo !== 'E') {
+  if (rol_nuevo !== "D" && rol_nuevo !== "E") {
     return res.status(400).json({
-      mensaje: 'El rol no es válido'
-    })
+      mensaje: "El rol no es válido",
+    });
   }
 
   const consultar_existe_usuario = db.prepare(`
     SELECT usu_id
     FROM USUARIOS
     WHERE usu_correo = ?
-  `)
+  `);
 
-  const usuario_existente = consultar_existe_usuario.get(correo_nuevo)
+  const usuario_existente = consultar_existe_usuario.get(correo_nuevo);
 
   if (usuario_existente) {
     return res.status(409).json({
-      mensaje: 'El correo electrónico ya está registrado'
-    })
+      mensaje: "El correo electrónico ya está registrado",
+    });
   }
 
-  const contrasenia_nueva_hash = await bcrypt.hash(contrasenia_nueva, 10)
+  const contrasenia_nueva_hash = await bcrypt.hash(contrasenia_nueva, 10);
 
   const consulta_insertar = db.prepare(`
     INSERT INTO USUARIOS
     (usu_nombre, usu_correo, usu_password, usu_rol)
     VALUES (?, ?, ?, ?)
-  `)
+  `);
 
-  consulta_insertar.run(nombre_nuevo, correo_nuevo, contrasenia_nueva_hash, rol_nuevo)
+  consulta_insertar.run(nombre_nuevo, correo_nuevo, contrasenia_nueva_hash, rol_nuevo);
 
   res.status(201).json({
-    mensaje: 'Usuario registrado correctamente'
-  })
+    mensaje: "Usuario registrado correctamente",
+  });
+});
 
-})
-
-app.delete('/reservas/eliminar_usuarios', verificar_es_administrador, (req, res) => {
-
-  const correo_a_eliminar = req.body.correo
+app.delete("/reservas/eliminar_usuarios", verificar_es_administrador, (req, res) => {
+  const correo_a_eliminar = req.body.correo;
 
   if (!correo_a_eliminar) {
     return res.status(400).json({
-      mensaje: 'Ingrese el correo del usuario que desea eliminar'
-    })
+      mensaje: "Ingrese el correo del usuario que desea eliminar",
+    });
   }
 
   const consulta_usuario = db.prepare(`
@@ -213,38 +194,95 @@ app.delete('/reservas/eliminar_usuarios', verificar_es_administrador, (req, res)
     FROM USUARIOS
     WHERE usu_correo = ?
     AND usu_rol IN ('D', 'E')
-  `)
+  `);
 
-  const usuario_encontrado = consulta_usuario.get(correo_a_eliminar)
+  const usuario_encontrado = consulta_usuario.get(correo_a_eliminar);
 
   if (!usuario_encontrado) {
     return res.status(404).json({
-      mensaje: 'No se encontró un estudiante o docente con ese correo'
-    })
+      mensaje: "No se encontró un estudiante o docente con ese correo",
+    });
   }
 
   const consulta_eliminar = db.prepare(`
     DELETE FROM USUARIOS
     WHERE usu_id = ?
-  `)
+  `);
 
   try {
-    consulta_eliminar.run(usuario_encontrado.usu_id)
+    consulta_eliminar.run(usuario_encontrado.usu_id);
 
     res.json({
-      mensaje: 'Usuario eliminado correctamente'
-    })
-
+      mensaje: "Usuario eliminado correctamente",
+    });
   } catch (error) {
     res.status(409).json({
-      mensaje: 'No se puede eliminar el usuario porque tiene registros relacionados'
-    })
+      mensaje: "No se puede eliminar el usuario porque tiene registros relacionados",
+    });
+  }
+});
+
+app.put("/reservas/actualizar_usuarios", verificar_es_administrador, (req, res) => {
+  const correo_actual = req.body.correo_actual;
+  const nombre_nuevo = req.body.nombre_nuevo;
+  const correo_nuevo = req.body.correo_nuevo;
+  const rol_nuevo = req.body.rol_nuevo;
+
+  if (!correo_actual || !nombre_nuevo || !correo_nuevo || !rol_nuevo) {
+    return res.status(400).json({
+      mensaje: "Debe llenar todos los campos",
+    });
   }
 
-})
+  if (rol_nuevo !== "D" && rol_nuevo !== "E") {
+    return res.status(400).json({
+      mensaje: "El rol no es válido",
+    });
+  }
 
+  const consulta_usuario = db.prepare(`
+    SELECT usu_id
+    FROM USUARIOS
+    WHERE usu_correo = ?
+    AND usu_rol IN ('D', 'E')
+  `);
 
+  const usuario_encontrado = consulta_usuario.get(correo_actual);
+
+  if (!usuario_encontrado) {
+    return res.status(404).json({
+      mensaje: "No se encontró un estudiante o docente con ese correo",
+    });
+  }
+
+  const consulta_correo = db.prepare(`
+    SELECT usu_id
+    FROM USUARIOS
+    WHERE usu_correo = ?
+    AND usu_id != ?
+  `);
+
+  const correo_existente = consulta_correo.get(correo_nuevo, usuario_encontrado.usu_id);
+
+  if (correo_existente) {
+    return res.status(409).json({
+      mensaje: "El nuevo correo electrónico ya está registrado",
+    });
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE USUARIOS
+    SET usu_nombre = ?, usu_correo = ?, usu_rol = ?
+    WHERE usu_id = ?
+  `);
+
+  consulta_actualizar.run(nombre_nuevo, correo_nuevo, rol_nuevo, usuario_encontrado.usu_id);
+
+  res.json({
+    mensaje: "Usuario actualizado correctamente",
+  });
+});
 
 app.listen(3000, () => {
-  console.log(`Se esta ejecutando el server en http://localhost:3000`)
-})
+  console.log(`Se esta ejecutando el server en http://localhost:3000`);
+});
