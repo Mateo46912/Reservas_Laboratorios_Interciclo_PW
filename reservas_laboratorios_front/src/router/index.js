@@ -1,8 +1,103 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+import LoginView from '../Views/LoginView.vue'
+import EstudianteView from '../Views/EstudiantesView.vue'
+import AdminView from '../Views/AdministradorView.vue'
+import DocenteView from '../Views/DocenteView.vue'
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [],
+  routes: [
+    {
+      path: '/',
+      redirect: '/login',
+    },
+    {
+      path: '/login',
+      component: LoginView,
+    },
+    {
+      path: '/estudiante',
+      component: EstudianteView,
+      meta: { rol: 'E' },
+    },
+    {
+      path: '/admin',
+      component: AdminView,
+      meta: { rol: 'A' },
+    },
+    {
+      path: '/docente',
+      component: DocenteView,
+      meta: { rol: 'D' },
+    },
+  ],
 })
+
+
+router.beforeEach(async (to) => {
+
+  try {
+    const respuesta = await fetch('http://localhost:3000/reservas/sesion', {
+      credentials: 'include'
+    })
+
+    if (!respuesta.ok) {
+      if (to.meta.rol) {
+        return '/login'
+      }
+
+      return true
+    }
+
+    const respuesta_rol = await respuesta.json()
+
+    const rol_obtenido_actual = respuesta_rol.rol
+    const rol_necesario_url = to.meta.rol
+
+    if (to.path === '/login') {
+      if (rol_obtenido_actual === 'A') {
+        return '/admin'
+      }
+
+      if (rol_obtenido_actual === 'D') {
+        return '/docente'
+      }
+
+      if (rol_obtenido_actual === 'E') {
+        return '/estudiante'
+      }
+
+      return true
+    }
+
+    if (rol_necesario_url && rol_obtenido_actual !== rol_necesario_url) {
+      if (rol_obtenido_actual === 'A') {
+        return '/admin'
+      }
+
+      if (rol_obtenido_actual === 'D') {
+        return '/docente'
+      }
+
+      if (rol_obtenido_actual === 'E') {
+        return '/estudiante'
+      }
+
+      return '/login'
+    }
+
+    return true
+
+  } catch (error) {
+    if (to.meta.rol) {
+      return '/login'
+    }
+
+    return true
+  }
+
+})
+
 
 export default router
