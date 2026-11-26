@@ -493,71 +493,107 @@ app.get("/reservas/obtener_incidencias", verificar_es_administrador, (req, res) 
   res.json(incidencias_obtenidas);
 });
 
-app.post('/reservas/reportar_incidencia', verificar_sesion_valida, (req, res) => {
+app.post("/reservas/reportar_incidencia", verificar_sesion_valida, (req, res) => {
+  const codigo_equipo = req.body.codigo;
+  const descripcion_incidencia = req.body.descripcion;
+  const prioridad_incidencia = req.body.prioridad;
 
-  const codigo_equipo = req.body.codigo
-  const descripcion_incidencia = req.body.descripcion
-  const prioridad_incidencia = req.body.prioridad
+  const id_usuario = req.session.usuarioId;
+  const rol_usuario = req.session.rol;
 
-  const id_usuario = req.session.usuarioId
-  const rol_usuario = req.session.rol
-
-  if (rol_usuario !== 'D' && rol_usuario !== 'E') {
+  if (rol_usuario !== "D" && rol_usuario !== "E") {
     return res.status(403).json({
-      mensaje: 'Solo los docentes y estudiantes pueden reportar incidencias'
-    })
+      mensaje: "Solo los docentes y estudiantes pueden reportar incidencias",
+    });
   }
 
   if (!codigo_equipo || !descripcion_incidencia || !prioridad_incidencia) {
     return res.status(400).json({
-      mensaje: 'Complete todos los campos'
-    })
+      mensaje: "Complete todos los campos",
+    });
   }
 
-  if (descripcion_incidencia.trim() === '') {
+  if (descripcion_incidencia.trim() === "") {
     return res.status(400).json({
-      mensaje: 'Ingrese una descripción del problema'
-    })
+      mensaje: "Ingrese una descripción del problema",
+    });
   }
 
-  if (prioridad_incidencia !== 'Baja' && prioridad_incidencia !== 'Media' && prioridad_incidencia !== 'Alta') {
+  if (prioridad_incidencia !== "Baja" && prioridad_incidencia !== "Media" && prioridad_incidencia !== "Alta") {
     return res.status(400).json({
-      mensaje: 'La prioridad no es válida'
-    })
+      mensaje: "La prioridad no es válida",
+    });
   }
 
   const consulta_equipo = db.prepare(`
     SELECT equ_id
     FROM EQUIPOS
     WHERE equ_codigo = ?
-  `)
+  `);
 
-  const equipo_encontrado = consulta_equipo.get(codigo_equipo)
+  const equipo_encontrado = consulta_equipo.get(codigo_equipo);
 
   if (!equipo_encontrado) {
     return res.status(404).json({
-      mensaje: 'No se encontró un equipo con ese código'
-    })
+      mensaje: "No se encontró un equipo con ese código",
+    });
   }
 
   const consulta_insertar = db.prepare(`
     INSERT INTO INCIDENCIAS
     (usu_id, equ_id, inc_descripcion, inc_prioridad)
     VALUES (?, ?, ?, ?)
-  `)
+  `);
 
-  consulta_insertar.run(
-    id_usuario,
-    equipo_encontrado.equ_id,
-    descripcion_incidencia,
-    prioridad_incidencia
-  )
+  consulta_insertar.run(id_usuario, equipo_encontrado.equ_id, descripcion_incidencia, prioridad_incidencia);
 
   res.status(201).json({
-    mensaje: 'Incidencia reportada correctamente'
-  })
+    mensaje: "Incidencia reportada correctamente",
+  });
+});
 
-})
+app.put("/reservas/actualizar_incidencia", verificar_es_administrador, (req, res) => {
+  const id_incidencia = req.body.id;
+  const estado_incidencia = req.body.estado;
+
+  if (!id_incidencia || !estado_incidencia) {
+    return res.status(400).json({
+      mensaje: "Todos los campos son obligatorios",
+    });
+  }
+
+  if (estado_incidencia !== "Pendiente" && estado_incidencia !== "En revisión" && estado_incidencia !== "Resuelta") {
+    return res.status(400).json({
+      mensaje: "El estado de la incidencia no es válido",
+    });
+  }
+
+  const consulta_incidencia = db.prepare(`
+    SELECT inc_id
+    FROM INCIDENCIAS
+    WHERE inc_id = ?
+  `);
+
+  const incidencia_encontrada = consulta_incidencia.get(id_incidencia);
+
+  if (!incidencia_encontrada) {
+    return res.status(404).json({
+      mensaje: "No se encontró la incidencia",
+    });
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE INCIDENCIAS
+    SET inc_estado = ?
+    WHERE inc_id = ?
+  `);
+
+  consulta_actualizar.run(estado_incidencia, id_incidencia);
+
+  res.json({
+    mensaje: "Estado de la incidencia actualizado correctamente",
+  });
+});
 
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
