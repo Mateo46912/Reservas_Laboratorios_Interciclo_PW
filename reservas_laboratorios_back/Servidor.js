@@ -595,6 +595,168 @@ app.put("/reservas/actualizar_incidencia", verificar_es_administrador, (req, res
   });
 });
 
+app.get("/reservas/obtener_laboratorios", verificar_es_administrador, (req, res) => {
+  const consulta_laboratorios = db.prepare(`
+    SELECT lab_id, lab_nombre, lab_ubicacion, lab_capacidad,
+           lab_software, lab_foto, lab_estado
+    FROM LABORATORIOS
+    ORDER BY lab_id
+  `);
+
+  const laboratorios_obtenidos = consulta_laboratorios.all();
+
+  res.json(laboratorios_obtenidos);
+});
+
+app.post("/reservas/crear_laboratorios", verificar_es_administrador, (req, res) => {
+  const nombre_laboratorio = req.body.nombre;
+  const ubicacion_laboratorio = req.body.ubicacion;
+  const capacidad_laboratorio = req.body.capacidad;
+  const software_laboratorio = req.body.software;
+  const foto_laboratorio = req.body.foto;
+  const estado_laboratorio = req.body.estado;
+
+  if (!nombre_laboratorio || !foto_laboratorio || !Number.isInteger(capacidad_laboratorio)) {
+    return res.status(400).json({
+      mensaje: "Ingrese correctamente los campos obligatorios",
+    });
+  }
+
+  if (nombre_laboratorio.trim() === "" || foto_laboratorio.trim() === "" || capacidad_laboratorio <= 0) {
+    return res.status(400).json({
+      mensaje: "El nombre, la foto y la capacidad deben ser válidos",
+    });
+  }
+
+  if (estado_laboratorio !== "Disponible" && estado_laboratorio !== "Mantenimiento") {
+    return res.status(400).json({
+      mensaje: "El estado del laboratorio no es válido",
+    });
+  }
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_nombre = ?
+  `);
+
+  const laboratorio_encontrado = consulta_laboratorio.get(nombre_laboratorio.trim());
+
+  if (laboratorio_encontrado) {
+    return res.status(409).json({
+      mensaje: "Ya existe un laboratorio con ese nombre",
+    });
+  }
+
+  try {
+    const consulta_insertar = db.prepare(`
+      INSERT INTO LABORATORIOS
+      (lab_nombre, lab_ubicacion, lab_capacidad, lab_software, lab_foto, lab_estado)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+
+    consulta_insertar.run(
+      nombre_laboratorio.trim(),
+      ubicacion_laboratorio,
+      capacidad_laboratorio,
+      software_laboratorio,
+      foto_laboratorio.trim(),
+      estado_laboratorio,
+    );
+
+    res.status(201).json({
+      mensaje: "Laboratorio registrado correctamente",
+    });
+  } catch (error) {
+    res.status(500).json({
+      mensaje: "No se pudo registrar el laboratorio",
+    });
+  }
+});
+
+app.put("/reservas/actualizar_laboratorios", verificar_es_administrador, (req, res) => {
+  const id_laboratorio = req.body.id;
+  const nombre_laboratorio = req.body.nombre;
+  const ubicacion_laboratorio = req.body.ubicacion;
+  const capacidad_laboratorio = req.body.capacidad;
+  const software_laboratorio = req.body.software;
+  const foto_laboratorio = req.body.foto;
+  const estado_laboratorio = req.body.estado;
+
+  if (!Number.isInteger(id_laboratorio) || id_laboratorio <= 0 || !nombre_laboratorio || !foto_laboratorio || !Number.isInteger(capacidad_laboratorio)) {
+    return res.status(400).json({
+      mensaje: "Ingrese correctamente los campos obligatorios",
+    });
+  }
+
+  if (nombre_laboratorio.trim() === "" || foto_laboratorio.trim() === "" || capacidad_laboratorio <= 0) {
+    return res.status(400).json({
+      mensaje: "El nombre, la foto y la capacidad deben ser válidos",
+    });
+  }
+
+  if (estado_laboratorio !== "Disponible" && estado_laboratorio !== "Mantenimiento") {
+    return res.status(400).json({
+      mensaje: "El estado del laboratorio no es válido",
+    });
+  }
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio);
+
+  if (!laboratorio_encontrado) {
+    return res.status(404).json({
+      mensaje: "No se encontró el laboratorio",
+    });
+  }
+
+  const consulta_nombre = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_nombre = ? AND lab_id != ?
+  `);
+
+  const nombre_encontrado = consulta_nombre.get(nombre_laboratorio.trim(), id_laboratorio);
+
+  if (nombre_encontrado) {
+    return res.status(409).json({
+      mensaje: "Ya existe otro laboratorio con ese nombre",
+    });
+  }
+
+  try {
+    const consulta_actualizar = db.prepare(`
+      UPDATE LABORATORIOS
+      SET lab_nombre = ?, lab_ubicacion = ?, lab_capacidad = ?,
+          lab_software = ?, lab_foto = ?, lab_estado = ?
+      WHERE lab_id = ?
+    `);
+
+    consulta_actualizar.run(
+      nombre_laboratorio.trim(),
+      ubicacion_laboratorio,
+      capacidad_laboratorio,
+      software_laboratorio,
+      foto_laboratorio.trim(),
+      estado_laboratorio,
+      id_laboratorio,
+    );
+
+    res.json({
+      mensaje: "Laboratorio actualizado correctamente",
+    });
+  } catch (error) {
+    res.status(500).json({
+      mensaje: "No se pudo actualizar el laboratorio",
+    });
+  }
+});
+
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
 });
