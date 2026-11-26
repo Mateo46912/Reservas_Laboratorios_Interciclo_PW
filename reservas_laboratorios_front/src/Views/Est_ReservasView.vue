@@ -18,6 +18,8 @@ const motivo_reserva = ref('')
 const mensaje_error_reserva = ref('')
 
 const mostrar_consulta_horarios = ref(false)
+const horarios_disponibles = ref([])
+const mensaje_error_horarios = ref('')
 
 function abrir_formulario_reserva(equipo) {
   equipo_seleccionado.value = equipo.equ_id
@@ -34,6 +36,9 @@ function cerrar_formulario_reserva() {
   hora_fin_reserva.value = ''
   motivo_reserva.value = ''
   mensaje_error_reserva.value = ''
+  mostrar_consulta_horarios.value = false
+  horarios_disponibles.value = []
+  mensaje_error_horarios.value = ''
 
   const dialog_reserva = document.getElementById('dialog_reservar_equipo')
   dialog_reserva.close()
@@ -94,6 +99,37 @@ async function crear_reserva_equipo() {
     mensaje_error_reserva.value = 'No se pudo conectar con el servidor para registrar la reserva'
   }
 }
+
+async function consultar_horarios_disponibles() {
+  try {
+    const respuesta = await fetch('http://localhost:3000/reservas/consultar_horarios_disponibles', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        equipo_id: equipo_seleccionado.value,
+        fecha: fecha_reserva.value,
+      }),
+    })
+
+    const datos_horarios = await respuesta.json()
+
+    if (!respuesta.ok) {
+      mensaje_error_horarios.value = datos_horarios.mensaje
+      return
+    }
+
+    mensaje_error_horarios.value = ''
+    horarios_disponibles.value = datos_horarios.horarios_disponibles
+    if (horarios_disponibles.value.length === 0) {
+      mensaje_error_horarios.value = 'No hay horarios disponibles para esa fecha'
+    }
+  } catch (error) {
+    mensaje_error_horarios.value = 'No se pudo conectar con el servidor para consultar los horarios'
+  }
+}
 </script>
 
 <template>
@@ -147,11 +183,15 @@ async function crear_reserva_equipo() {
         {{ mensaje_error_reserva }}
       </p>
 
-
       <form @submit.prevent="crear_reserva_equipo">
         <label for="fecha_reserva">Fecha de reserva</label>
-        <input id="fecha_reserva" type="date" v-model="fecha_reserva" required />
-
+        <input
+        id="fecha_reserva"
+        type="date"
+        v-model="fecha_reserva"
+        @change="horarios_disponibles = []; mensaje_error_horarios = ''"
+        required
+        />
         <label for="hora_inicio_reserva">Hora de inicio</label>
         <input id="hora_inicio_reserva" type="time" v-model="hora_inicio_reserva" required />
 
@@ -165,6 +205,32 @@ async function crear_reserva_equipo() {
 
         <button type="submit">Reservar equipo</button>
       </form>
+
+      <button
+        v-if="mostrar_consulta_horarios"
+        type="button"
+        @click="consultar_horarios_disponibles"
+      >
+        Consultar horarios disponibles
+      </button>
+
+      <p v-if="mensaje_error_horarios">
+        {{ mensaje_error_horarios }}
+      </p>
+
+      <div v-if="horarios_disponibles.length > 0">
+        <p>Horarios disponibles para el {{ fecha_reserva }}:</p>
+
+        <ul>
+          <li v-for="horario in horarios_disponibles" :key="horario.inicio">
+            {{ horario.inicio }} - {{ horario.fin }}
+          </li>
+        </ul>
+      </div>
+
+      <p v-else-if="mensaje_error_horarios">
+        {{ mensaje_error_horarios }}
+      </p>
     </dialog>
   </main>
 </template>

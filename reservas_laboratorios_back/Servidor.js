@@ -972,6 +972,131 @@ app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) =
   });
 });
 
+app.post("/reservas/consultar_horarios_disponibles", verificar_sesion_valida, (req, res) => {
+  const id_equipo = req.body.equipo_id;
+  const fecha_reserva = req.body.fecha;
+
+  if (req.session.rol !== "E") {
+    return res.status(403).json({
+      mensaje: "Solo los estudiantes pueden consultar estos horarios",
+    });
+  }
+
+  if (!Number.isInteger(id_equipo) || id_equipo <= 0 || typeof fecha_reserva !== "string") {
+    return res.status(400).json({
+      mensaje: "El equipo o la fecha no son válidos",
+    });
+  }
+
+  const fecha_comprobacion = new Date(fecha_reserva + "T12:00:00Z");
+
+  const consulta_equipo = db.prepare(`
+    SELECT e.lab_id, e.equ_estado, l.lab_estado
+    FROM EQUIPOS e
+    INNER JOIN LABORATORIOS l ON e.lab_id = l.lab_id
+    WHERE e.equ_id = ?
+  `);
+
+  const equipo_encontrado = consulta_equipo.get(id_equipo);
+
+  if (!equipo_encontrado) {
+    return res.status(404).json({
+      mensaje: "No se encontró el equipo",
+    });
+  }
+
+  if (equipo_encontrado.equ_estado !== "Operativo" || equipo_encontrado.lab_estado !== "Disponible") {
+    return res.status(409).json({
+      mensaje: "El equipo o su laboratorio no está disponible",
+    });
+  }
+
+  const dia_semana = fecha_comprobacion.getUTCDay() || 7;
+
+  const consulta_horarios = db.prepare(`
+    SELECT hor_inicio, hor_fin
+    FROM HORARIOS
+    WHERE lab_id = ? AND hor_dia = ?
+  `);
+
+  const horarios_obtenidos = consulta_horarios.all(equipo_encontrado.lab_id, dia_semana);
+
+  let horarios_disponibles = [];
+
+  for (const horario of horarios_obtenidos) {
+    horarios_disponibles.push({
+      inicio: horario.hor_inicio.slice(0, 5),
+      fin: horario.hor_fin.slice(0, 5),
+    });
+  }
+
+  const inicio_dia = fecha_reserva + " 00:00:00";
+  const fin_dia = fecha_reserva + " 23:59:59";
+
+  const consulta_ocupado = db.prepare(`
+  SELECT blo_inicio AS inicio, blo_fin AS fin
+  FROM BLOQUEOS
+  WHERE lab_id = ?
+    AND blo_inicio <= ?
+    AND blo_fin > ?
+
+  UNION ALL
+
+  SELECT res_inicio AS inicio, res_fin AS fin
+  FROM RESERVAS
+  WHERE lab_id = ?
+    AND (equ_id = ? OR res_tipo = 'L')
+    AND res_estado IN ('Pendiente', 'Aprobada')
+    AND res_inicio <= ?
+    AND res_fin > ?
+`);
+
+  const esta_ocupado = consulta_ocupado.all(equipo_encontrado.lab_id, fin_dia, inicio_dia, equipo_encontrado.lab_id, id_equipo, fin_dia, inicio_dia);
+
+  for (const ocupacion of esta_ocupado) {
+    let inicio_ocupado = ocupacion.inicio.slice(11, 16);
+    let fin_ocupado = ocupacion.fin.slice(11, 16);
+
+    if (ocupacion.inicio < inicio_dia) {
+      inicio_ocupado = "00:00";
+    }
+
+    if (ocupacion.fin > fin_dia) {
+      fin_ocupado = "23:59";
+    }
+
+    const horarios_restantes = [];
+
+    for (const horario of horarios_disponibles) {
+      if (fin_ocupado <= horario.inicio || inicio_ocupado >= horario.fin) {
+        horarios_restantes.push(horario);
+      } else {
+        if (inicio_ocupado > horario.inicio) {
+          horarios_restantes.push({
+            inicio: horario.inicio,
+            fin: inicio_ocupado,
+          });
+        }
+
+        if (fin_ocupado < horario.fin) {
+          horarios_restantes.push({
+            inicio: fin_ocupado,
+            fin: horario.fin,
+          });
+        }
+      }
+    }
+
+    horarios_disponibles = horarios_restantes;
+  }
+
+  horarios_disponibles.sort((a, b) => a.inicio.localeCompare(b.inicio));
+
+  res.json({
+    horarios_disponibles: horarios_disponibles,
+  });
+});
+
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
 });
