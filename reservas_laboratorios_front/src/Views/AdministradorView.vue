@@ -1,4 +1,3 @@
-
 <script setup>
 import { useRouter } from 'vue-router'
 
@@ -28,20 +27,18 @@ async function cerrar_sesion() {
     <header>
       <h1>Panel del Administrador</h1>
 
-      <button type="button" @click="cerrar_sesion">
-        Cerrar sesión
-      </button>
+      <button type="button" @click="cerrar_sesion">Cerrar sesión</button>
     </header>
 
     <section>
       <h2>Administración del sistema</h2>
 
-      <button type="button" @click="router.push('/admin/usuarios')">
-        Gestionar usuarios
-      </button>
+      <button type="button" @click="router.push('/admin/usuarios')">Gestionar usuarios</button>
 
-      <button type="button" @click="router.push('/admin/equipos')">
-        Gestionar equipos
+      <button type="button" @click="router.push('/admin/equipos')">Gestionar equipos</button>
+
+      <button type="button" @click="router.push('/admin/incidencias')">
+        Gestionar incidencias
       </button>
     </section>
   </main>

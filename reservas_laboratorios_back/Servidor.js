@@ -396,23 +396,133 @@ app.delete("/reservas/eliminar_equipo", verificar_es_administrador, (req, res) =
   }
 });
 
-app.put('/reservas/actualizar_equipo', verificar_es_administrador, (req, res) => {
-
-  const codigo_actual = req.body.codigo_actual
-  const codigo_nuevo = req.body.codigo_nuevo
-  const tipo_nuevo = req.body.tipo_nuevo
-  const laboratorio_nuevo = req.body.laboratorio_nuevo
-  const estado_nuevo = req.body.estado_nuevo
+app.put("/reservas/actualizar_equipo", verificar_es_administrador, (req, res) => {
+  const codigo_actual = req.body.codigo_actual;
+  const codigo_nuevo = req.body.codigo_nuevo;
+  const tipo_nuevo = req.body.tipo_nuevo;
+  const laboratorio_nuevo = req.body.laboratorio_nuevo;
+  const estado_nuevo = req.body.estado_nuevo;
 
   if (!codigo_actual || !codigo_nuevo || !tipo_nuevo || !laboratorio_nuevo || !estado_nuevo) {
     return res.status(400).json({
-      mensaje: 'Todos los campos son obligatorios'
+      mensaje: "Todos los campos son obligatorios",
+    });
+  }
+
+  if (estado_nuevo !== "Operativo" && estado_nuevo !== "Dañado" && estado_nuevo !== "En reparación") {
+    return res.status(400).json({
+      mensaje: "El estado del equipo no es válido",
+    });
+  }
+
+  const consulta_equipo = db.prepare(`
+    SELECT equ_id
+    FROM EQUIPOS
+    WHERE equ_codigo = ?
+  `);
+
+  const equipo_encontrado = consulta_equipo.get(codigo_actual);
+
+  if (!equipo_encontrado) {
+    return res.status(404).json({
+      mensaje: "No se encontró un equipo con ese código",
+    });
+  }
+
+  const consulta_codigo = db.prepare(`
+    SELECT equ_id
+    FROM EQUIPOS
+    WHERE equ_codigo = ?
+    AND equ_id != ?
+  `);
+
+  const codigo_existente = consulta_codigo.get(codigo_nuevo, equipo_encontrado.equ_id);
+
+  if (codigo_existente) {
+    return res.status(409).json({
+      mensaje: "El nuevo código ya está registrado en otro equipo",
+    });
+  }
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_existente = consulta_laboratorio.get(laboratorio_nuevo);
+
+  if (!laboratorio_existente) {
+    return res.status(404).json({
+      mensaje: "El laboratorio seleccionado no existe",
+    });
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE EQUIPOS
+    SET equ_codigo = ?, equ_tipo = ?, lab_id = ?, equ_estado = ?
+    WHERE equ_id = ?
+  `);
+
+  consulta_actualizar.run(codigo_nuevo, tipo_nuevo, laboratorio_nuevo, estado_nuevo, equipo_encontrado.equ_id);
+
+  res.json({
+    mensaje: "Equipo actualizado correctamente",
+  });
+});
+
+app.get("/reservas/obtener_incidencias", verificar_es_administrador, (req, res) => {
+  const consulta_incidencias = db.prepare(`
+    SELECT
+      inc_id,
+      usu_nombre,
+      equ_codigo,
+      inc_descripcion,
+      inc_prioridad,
+      inc_estado,
+      inc_fecha
+    FROM INCIDENCIAS
+    INNER JOIN USUARIOS
+    ON INCIDENCIAS.usu_id = USUARIOS.usu_id
+    INNER JOIN EQUIPOS
+    ON INCIDENCIAS.equ_id = EQUIPOS.equ_id
+  `);
+
+  const incidencias_obtenidas = consulta_incidencias.all();
+
+  res.json(incidencias_obtenidas);
+});
+
+app.post('/reservas/reportar_incidencia', verificar_sesion_valida, (req, res) => {
+
+  const codigo_equipo = req.body.codigo
+  const descripcion_incidencia = req.body.descripcion
+  const prioridad_incidencia = req.body.prioridad
+
+  const id_usuario = req.session.usuarioId
+  const rol_usuario = req.session.rol
+
+  if (rol_usuario !== 'D' && rol_usuario !== 'E') {
+    return res.status(403).json({
+      mensaje: 'Solo los docentes y estudiantes pueden reportar incidencias'
     })
   }
 
-  if (estado_nuevo !== 'Operativo' && estado_nuevo !== 'Dañado' && estado_nuevo !== 'En reparación') {
+  if (!codigo_equipo || !descripcion_incidencia || !prioridad_incidencia) {
     return res.status(400).json({
-      mensaje: 'El estado del equipo no es válido'
+      mensaje: 'Complete todos los campos'
+    })
+  }
+
+  if (descripcion_incidencia.trim() === '') {
+    return res.status(400).json({
+      mensaje: 'Ingrese una descripción del problema'
+    })
+  }
+
+  if (prioridad_incidencia !== 'Baja' && prioridad_incidencia !== 'Media' && prioridad_incidencia !== 'Alta') {
+    return res.status(400).json({
+      mensaje: 'La prioridad no es válida'
     })
   }
 
@@ -422,7 +532,7 @@ app.put('/reservas/actualizar_equipo', verificar_es_administrador, (req, res) =>
     WHERE equ_codigo = ?
   `)
 
-  const equipo_encontrado = consulta_equipo.get(codigo_actual)
+  const equipo_encontrado = consulta_equipo.get(codigo_equipo)
 
   if (!equipo_encontrado) {
     return res.status(404).json({
@@ -430,51 +540,21 @@ app.put('/reservas/actualizar_equipo', verificar_es_administrador, (req, res) =>
     })
   }
 
-  const consulta_codigo = db.prepare(`
-    SELECT equ_id
-    FROM EQUIPOS
-    WHERE equ_codigo = ?
-    AND equ_id != ?
+  const consulta_insertar = db.prepare(`
+    INSERT INTO INCIDENCIAS
+    (usu_id, equ_id, inc_descripcion, inc_prioridad)
+    VALUES (?, ?, ?, ?)
   `)
 
-  const codigo_existente = consulta_codigo.get(codigo_nuevo, equipo_encontrado.equ_id)
-
-  if (codigo_existente) {
-    return res.status(409).json({
-      mensaje: 'El nuevo código ya está registrado en otro equipo'
-    })
-  }
-
-  const consulta_laboratorio = db.prepare(`
-    SELECT lab_id
-    FROM LABORATORIOS
-    WHERE lab_id = ?
-  `)
-
-  const laboratorio_existente = consulta_laboratorio.get(laboratorio_nuevo)
-
-  if (!laboratorio_existente) {
-    return res.status(404).json({
-      mensaje: 'El laboratorio seleccionado no existe'
-    })
-  }
-
-  const consulta_actualizar = db.prepare(`
-    UPDATE EQUIPOS
-    SET equ_codigo = ?, equ_tipo = ?, lab_id = ?, equ_estado = ?
-    WHERE equ_id = ?
-  `)
-
-  consulta_actualizar.run(
-    codigo_nuevo,
-    tipo_nuevo,
-    laboratorio_nuevo,
-    estado_nuevo,
-    equipo_encontrado.equ_id
+  consulta_insertar.run(
+    id_usuario,
+    equipo_encontrado.equ_id,
+    descripcion_incidencia,
+    prioridad_incidencia
   )
 
-  res.json({
-    mensaje: 'Equipo actualizado correctamente'
+  res.status(201).json({
+    mensaje: 'Incidencia reportada correctamente'
   })
 
 })

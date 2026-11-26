@@ -6,6 +6,7 @@ import DocenteView from '../Views/DocenteView.vue'
 import Adm_UsuariosView from '../Views/Adm_UsuariosView.vue'
 import Adm_EquiposView from '../Views/Adm_EquiposView.vue'
 import AdministradorView from '../Views/AdministradorView.vue'
+import Adm_IncidenciasView from '../Views/Adm_IncidenciasView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -41,6 +42,11 @@ const router = createRouter({
     {
       path: '/admin/equipos',
       component: Adm_EquiposView,
+      meta: { rol: 'A' },
+    },
+    {
+      path: '/admin/incidencias',
+      component: Adm_IncidenciasView,
       meta: { rol: 'A' },
     },
   ],
