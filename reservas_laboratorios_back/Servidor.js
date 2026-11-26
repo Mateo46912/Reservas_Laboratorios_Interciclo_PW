@@ -757,6 +757,56 @@ app.put("/reservas/actualizar_laboratorios", verificar_es_administrador, (req, r
   }
 });
 
+app.delete('/reservas/eliminar_laboratorios', verificar_es_administrador, (req, res) => {
+
+  const id_laboratorio = req.body.id
+
+  if (!Number.isInteger(id_laboratorio) || id_laboratorio <= 0) {
+    return res.status(400).json({
+      mensaje: 'El ID del laboratorio no es válido'
+    })
+  }
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `)
+
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio)
+
+  if (!laboratorio_encontrado) {
+    return res.status(404).json({
+      mensaje: 'No se encontró el laboratorio'
+    })
+  }
+
+  try {
+    const consulta_eliminar = db.prepare(`
+      DELETE FROM LABORATORIOS
+      WHERE lab_id = ?
+    `)
+
+    consulta_eliminar.run(id_laboratorio)
+
+    res.json({
+      mensaje: 'Laboratorio eliminado correctamente'
+    })
+
+  } catch (error) {
+    if (error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+      return res.status(409).json({
+        mensaje: 'No se puede eliminar el laboratorio porque tiene registros asociados'
+      })
+    }
+
+    res.status(500).json({
+      mensaje: 'No se pudo eliminar el laboratorio'
+    })
+  }
+
+})
+
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
 });

@@ -25,6 +25,9 @@ const foto_laboratorio_actualizar = ref('')
 const estado_laboratorio_actualizar = ref('')
 const mensaje_error_actualizar = ref('')
 
+const laboratorio_seleccionado_eliminar = ref(null)
+const mensaje_error_eliminar = ref('')
+
 function abrir_formulario_crear() {
   mensaje_error_crear.value = ''
 
@@ -55,6 +58,19 @@ function abrir_formulario_actualizar(laboratorio) {
 function cerrar_formulario_actualizar() {
   const dialog_actualizar = document.getElementById('dialog_actualizar_laboratorio')
   dialog_actualizar.close()
+}
+
+function abrir_formulario_eliminar(laboratorio) {
+  laboratorio_seleccionado_eliminar.value = laboratorio.lab_id
+  mensaje_error_eliminar.value = ''
+
+  const dialog_eliminar = document.getElementById('dialog_eliminar_laboratorio')
+  dialog_eliminar.showModal()
+}
+
+function cerrar_formulario_eliminar() {
+  const dialog_eliminar = document.getElementById('dialog_eliminar_laboratorio')
+  dialog_eliminar.close()
 }
 
 async function obtener_laboratorios() {
@@ -159,6 +175,36 @@ async function actualizar_laboratorio() {
       'No se pudo conectar con el servidor para actualizar el laboratorio'
   }
 }
+
+async function eliminar_laboratorio() {
+  try {
+    const respuesta_eliminar = await fetch('http://localhost:3000/reservas/eliminar_laboratorios', {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        id: laboratorio_seleccionado_eliminar.value,
+      }),
+    })
+
+    const datos_respuesta = await respuesta_eliminar.json()
+
+    if (!respuesta_eliminar.ok) {
+      mensaje_error_eliminar.value = datos_respuesta.mensaje
+      return
+    }
+
+    mensaje_error_eliminar.value = ''
+
+    cerrar_formulario_eliminar()
+    obtener_laboratorios()
+  } catch (error) {
+    mensaje_error_eliminar.value =
+      'No se pudo conectar con el servidor para eliminar el laboratorio'
+  }
+}
 </script>
 
 <template>
@@ -202,6 +248,10 @@ async function actualizar_laboratorio() {
             <td>
               <button type="button" @click="abrir_formulario_actualizar(laboratorio)">
                 Actualizar
+              </button>
+
+              <button type="button" @click="abrir_formulario_eliminar(laboratorio)">
+                Eliminar
               </button>
             </td>
           </tr>
@@ -303,6 +353,22 @@ async function actualizar_laboratorio() {
 
         <button type="button" @click="cerrar_formulario_actualizar">Cancelar</button>
         <button type="submit">Guardar cambios</button>
+      </form>
+    </dialog>
+
+    <dialog id="dialog_eliminar_laboratorio" aria-labelledby="titulo_eliminar_laboratorio">
+      <h2 id="titulo_eliminar_laboratorio">Eliminar laboratorio</h2>
+
+      <p>¿Está seguro de eliminar este laboratorio?</p>
+
+      <p v-if="mensaje_error_eliminar">
+        {{ mensaje_error_eliminar }}
+      </p>
+
+      <form @submit.prevent="eliminar_laboratorio">
+        <button type="button" @click="cerrar_formulario_eliminar">No, cancelar</button>
+
+        <button type="submit">Sí, eliminar</button>
       </form>
     </dialog>
   </main>
