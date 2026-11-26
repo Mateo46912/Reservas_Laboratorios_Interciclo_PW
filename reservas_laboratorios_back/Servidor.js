@@ -757,55 +757,220 @@ app.put("/reservas/actualizar_laboratorios", verificar_es_administrador, (req, r
   }
 });
 
-app.delete('/reservas/eliminar_laboratorios', verificar_es_administrador, (req, res) => {
-
-  const id_laboratorio = req.body.id
+app.delete("/reservas/eliminar_laboratorios", verificar_es_administrador, (req, res) => {
+  const id_laboratorio = req.body.id;
 
   if (!Number.isInteger(id_laboratorio) || id_laboratorio <= 0) {
     return res.status(400).json({
-      mensaje: 'El ID del laboratorio no es válido'
-    })
+      mensaje: "El ID del laboratorio no es válido",
+    });
   }
 
   const consulta_laboratorio = db.prepare(`
     SELECT lab_id
     FROM LABORATORIOS
     WHERE lab_id = ?
-  `)
+  `);
 
-  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio)
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio);
 
   if (!laboratorio_encontrado) {
     return res.status(404).json({
-      mensaje: 'No se encontró el laboratorio'
-    })
+      mensaje: "No se encontró el laboratorio",
+    });
   }
 
   try {
     const consulta_eliminar = db.prepare(`
       DELETE FROM LABORATORIOS
       WHERE lab_id = ?
-    `)
+    `);
 
-    consulta_eliminar.run(id_laboratorio)
+    consulta_eliminar.run(id_laboratorio);
 
     res.json({
-      mensaje: 'Laboratorio eliminado correctamente'
-    })
-
+      mensaje: "Laboratorio eliminado correctamente",
+    });
   } catch (error) {
-    if (error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+    if (error.code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
       return res.status(409).json({
-        mensaje: 'No se puede eliminar el laboratorio porque tiene registros asociados'
-      })
+        mensaje: "No se puede eliminar el laboratorio porque tiene registros asociados",
+      });
     }
 
     res.status(500).json({
-      mensaje: 'No se pudo eliminar el laboratorio'
-    })
+      mensaje: "No se pudo eliminar el laboratorio",
+    });
+  }
+});
+
+app.get("/reservas/obtener_equipos_disponibles", verificar_sesion_valida, (req, res) => {
+  if (req.session.rol !== "E") {
+    return res.status(403).json({
+      mensaje: "Solo los estudiantes pueden consultar los equipos para reservar",
+    });
   }
 
-})
+  const consulta_equipos = db.prepare(`
+    SELECT EQUIPOS.equ_id, EQUIPOS.equ_codigo, EQUIPOS.equ_tipo,
+           LABORATORIOS.lab_nombre, EQUIPOS.equ_estado
+    FROM EQUIPOS
+    INNER JOIN LABORATORIOS ON EQUIPOS.lab_id = LABORATORIOS.lab_id
+    WHERE EQUIPOS.equ_estado = 'Operativo'
+      AND LABORATORIOS.lab_estado = 'Disponible'
+    ORDER BY EQUIPOS.equ_codigo
+  `);
+
+  const equipos_obtenidos = consulta_equipos.all();
+
+  res.json(equipos_obtenidos);
+});
+
+app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) => {
+  const id_usuario = req.session.usuarioId;
+  const rol_usuario = req.session.rol;
+
+  const id_equipo = req.body.equipo_id;
+  const fecha_reserva = req.body.fecha;
+  const hora_inicio = req.body.hora_inicio;
+  const hora_fin = req.body.hora_fin;
+  const motivo_reserva = req.body.motivo;
+
+  if (rol_usuario !== "E") {
+    return res.status(403).json({
+      mensaje: "Solo los estudiantes pueden reservar equipos",
+    });
+  }
+
+  if (
+    !Number.isInteger(id_equipo) ||
+    id_equipo <= 0 ||
+    !fecha_reserva ||
+    !hora_inicio ||
+    !hora_fin ||
+    typeof motivo_reserva !== "string" ||
+    motivo_reserva.trim() === ""
+  ) {
+    return res.status(400).json({
+      mensaje: "Todos los campos de la reserva son obligatorios",
+    });
+  }
+
+  if (typeof fecha_reserva !== "string" || typeof hora_inicio !== "string" || typeof hora_fin !== "string") {
+    return res.status(400).json({
+      mensaje: "Los datos de fecha y hora no son válidos",
+    });
+  }
+
+  const fecha_actual = new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/Guayaquil",
+  });
+
+  if (fecha_reserva <= fecha_actual) {
+    return res.status(400).json({
+      mensaje: "Debe realizar la reserva con al menos un día de anticipación",
+    });
+  }
+
+  if (hora_inicio >= hora_fin) {
+    return res.status(400).json({
+      mensaje: "La hora de inicio debe ser menor que la hora de finalización",
+    });
+  }
+
+  const inicio_reserva = fecha_reserva + " " + hora_inicio + ":00";
+  const fin_reserva = fecha_reserva + " " + hora_fin + ":00";
+
+  const consulta_equipo = db.prepare(`
+    SELECT EQUIPOS.equ_id, EQUIPOS.equ_estado,
+           LABORATORIOS.lab_id, LABORATORIOS.lab_estado
+    FROM EQUIPOS
+    INNER JOIN LABORATORIOS ON EQUIPOS.lab_id = LABORATORIOS.lab_id
+    WHERE EQUIPOS.equ_id = ?
+  `);
+
+  const equipo_encontrado = consulta_equipo.get(id_equipo);
+
+  if (!equipo_encontrado) {
+    return res.status(404).json({
+      mensaje: "No se encontró el equipo seleccionado",
+    });
+  }
+
+  if (equipo_encontrado.equ_estado !== "Operativo" || equipo_encontrado.lab_estado !== "Disponible") {
+    return res.status(409).json({
+      mensaje: "El equipo o su laboratorio no está disponible",
+    });
+  }
+
+  const fecha_comprobacion = new Date(fecha_reserva + "T12:00:00Z");
+  const dia_semana = fecha_comprobacion.getUTCDay() || 7;
+
+  const consulta_horario = db.prepare(`
+  SELECT hor_id
+  FROM HORARIOS
+  WHERE lab_id = ?
+    AND hor_dia = ?
+    AND hor_inicio <= ?
+    AND hor_fin >= ?
+  `);
+
+  const horario_encontrado = consulta_horario.get(equipo_encontrado.lab_id, dia_semana, hora_inicio + ":00", hora_fin + ":00");
+
+  if (!horario_encontrado) {
+    return res.status(409).json({
+      mensaje: "La reserva está fuera del horario permitido del laboratorio",
+    });
+  }
+
+  const consulta_bloqueos = db.prepare(`
+  SELECT blo_id
+  FROM BLOQUEOS
+  WHERE lab_id = ?
+    AND blo_inicio < ?
+    AND blo_fin > ?
+`);
+
+  const bloqueo_encontrado = consulta_bloqueos.get(equipo_encontrado.lab_id, fin_reserva, inicio_reserva);
+
+  if (bloqueo_encontrado) {
+    return res.status(409).json({
+      mensaje: "El laboratorio está bloqueado durante el horario solicitado",
+    });
+  }
+
+  const consulta_reservas = db.prepare(`
+  SELECT res_id
+  FROM RESERVAS
+  WHERE lab_id = ?
+    AND (equ_id = ? OR res_tipo = 'L')
+    AND res_estado IN ('Pendiente', 'Aprobada')
+    AND res_inicio < ?
+    AND res_fin > ?
+`);
+
+  const reserva_encontrada = consulta_reservas.get(equipo_encontrado.lab_id, id_equipo, fin_reserva, inicio_reserva);
+
+  if (reserva_encontrada) {
+    return res.status(409).json({
+      mensaje: "El equipo no está disponible en ese horario.",
+      codigo: "HORARIO_OCUPADO",
+    });
+  }
+
+  const consulta_insertar = db.prepare(`
+    INSERT INTO RESERVAS
+    (usu_id, lab_id, equ_id, res_tipo, res_inicio,
+     res_fin, res_motivo, res_estado)
+    VALUES (?, ?, ?, 'E', ?, ?, ?, 'Pendiente')
+  `);
+
+  consulta_insertar.run(id_usuario, equipo_encontrado.lab_id, id_equipo, inicio_reserva, fin_reserva, motivo_reserva.trim());
+
+  res.status(201).json({
+    mensaje: "Reserva de equipo registrada correctamente",
+  });
+});
 
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
