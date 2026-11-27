@@ -1200,6 +1200,76 @@ app.put("/reservas/cancelar_reserva", verificar_sesion_valida, (req, res) => {
   });
 });
 
+app.get('/reservas/obtener_notificaciones', verificar_sesion_valida, (req, res) => {
+
+  const id_usuario = req.session.usuarioId
+
+  const consulta_notificaciones = db.prepare(`
+    SELECT not_id, not_mensaje, not_tipo, not_fecha, not_leida
+    FROM NOTIFICACIONES
+    WHERE usu_id = ?
+    ORDER BY not_fecha DESC, not_id DESC
+  `)
+
+  const notificaciones_obtenidas = consulta_notificaciones.all(id_usuario)
+
+  res.json(notificaciones_obtenidas)
+
+})
+app.put('/reservas/marcar_notificacion_leida', verificar_sesion_valida, (req, res) => {
+
+  const id_notificacion = req.body.id
+  const id_usuario = req.session.usuarioId
+
+  if (!Number.isInteger(id_notificacion) || id_notificacion <= 0) {
+    return res.status(400).json({
+      mensaje: 'El ID de la notificación no es válido'
+    })
+  }
+
+  const consulta_notificacion = db.prepare(`
+    SELECT not_id, not_leida
+    FROM NOTIFICACIONES
+    WHERE not_id = ?
+      AND usu_id = ?
+  `)
+
+  const notificacion_encontrada = consulta_notificacion.get(id_notificacion, id_usuario)
+
+  if (!notificacion_encontrada) {
+    return res.status(404).json({
+      mensaje: 'No se encontró una notificación a su nombre'
+    })
+  }
+
+  if (notificacion_encontrada.not_leida === 1) {
+    return res.status(409).json({
+      mensaje: 'Esta notificación ya fue marcada como leída'
+    })
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE NOTIFICACIONES
+    SET not_leida = 1
+    WHERE not_id = ?
+      AND usu_id = ?
+      AND not_leida = 0
+  `)
+
+  const resultado_actualizar = consulta_actualizar.run(id_notificacion, id_usuario)
+
+  if (resultado_actualizar.changes === 0) {
+    return res.status(409).json({
+      mensaje: 'La notificación ya no está pendiente'
+    })
+  }
+
+  res.json({
+    mensaje: 'Notificación marcada como leída correctamente'
+  })
+
+})
+
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
 });

@@ -1,4 +1,3 @@
-
 <script setup>
 import { useRouter } from 'vue-router'
 import { ref } from 'vue'
@@ -82,6 +81,8 @@ async function reportar_incidencia() {
 
   <button type="button" @click="abrir_formulario_incidencia">Reportar incidencia</button>
 
+  <button type="button" @click="router.push('/notificaciones')"> Ver Notificaciones</button>
+
   <dialog id="dialog_reportar_incidencia" aria-labelledby="titulo_reportar_incidencia">
     <h2 id="titulo_reportar_incidencia">Reportar incidencia</h2>
 
@@ -101,18 +102,10 @@ async function reportar_incidencia() {
       />
 
       <label for="descripcion_incidencia">Descripción del problema</label>
-      <textarea
-        id="descripcion_incidencia"
-        v-model="descripcion_incidencia"
-        required
-      ></textarea>
+      <textarea id="descripcion_incidencia" v-model="descripcion_incidencia" required></textarea>
 
       <label for="prioridad_incidencia">Prioridad</label>
-      <select
-        id="prioridad_incidencia"
-        v-model="prioridad_incidencia"
-        required
-      >
+      <select id="prioridad_incidencia" v-model="prioridad_incidencia" required>
         <option value="Baja">Baja</option>
         <option value="Media">Media</option>
         <option value="Alta">Alta</option>

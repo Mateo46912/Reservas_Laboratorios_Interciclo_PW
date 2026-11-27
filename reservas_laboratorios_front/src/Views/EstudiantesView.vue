@@ -85,6 +85,8 @@ async function reportar_incidencia() {
 
   <button type="button" @click="router.push('/estudiante/historial')">Mis reservas</button>
 
+  <button type="button" @click="router.push('/notificaciones')">Ver Notificaciones</button>
+
   <dialog id="dialog_reportar_incidencia" aria-labelledby="titulo_reportar_incidencia">
     <h2 id="titulo_reportar_incidencia">Reportar incidencia</h2>
 
