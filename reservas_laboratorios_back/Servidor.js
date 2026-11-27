@@ -1097,6 +1097,109 @@ app.post("/reservas/consultar_horarios_disponibles", verificar_sesion_valida, (r
   });
 });
 
+app.get("/reservas/obtener_mis_reservas", verificar_sesion_valida, (req, res) => {
+  const id_usuario = req.session.usuarioId;
+
+  if (req.session.rol !== "E") {
+    return res.status(403).json({
+      mensaje: "Solo los estudiantes pueden consultar sus reservas",
+    });
+  }
+
+  const consulta_reservas = db.prepare(`
+    SELECT RESERVAS.res_id, EQUIPOS.equ_codigo, EQUIPOS.equ_tipo,
+           LABORATORIOS.lab_nombre, RESERVAS.res_inicio,
+           RESERVAS.res_fin, RESERVAS.res_motivo, RESERVAS.res_estado
+    FROM RESERVAS
+    INNER JOIN EQUIPOS ON RESERVAS.equ_id = EQUIPOS.equ_id
+    INNER JOIN LABORATORIOS ON RESERVAS.lab_id = LABORATORIOS.lab_id
+    WHERE RESERVAS.usu_id = ?
+      AND RESERVAS.res_tipo = 'E'
+    ORDER BY RESERVAS.res_inicio DESC
+  `);
+
+  const reservas_obtenidas = consulta_reservas.all(id_usuario);
+
+  res.json(reservas_obtenidas);
+});
+
+app.put("/reservas/cancelar_reserva", verificar_sesion_valida, (req, res) => {
+  const id_reserva = req.body.id;
+  const id_usuario = req.session.usuarioId;
+
+  if (req.session.rol !== "E") {
+    return res.status(403).json({
+      mensaje: "Solo los estudiantes pueden cancelar sus reservas de equipos",
+    });
+  }
+
+  if (!Number.isInteger(id_reserva) || id_reserva <= 0) {
+    return res.status(400).json({
+      mensaje: "El ID de la reserva no es válido",
+    });
+  }
+
+  const consulta_reserva = db.prepare(`
+    SELECT res_id, res_inicio, res_estado
+    FROM RESERVAS
+    WHERE res_id = ?
+      AND usu_id = ?
+      AND res_tipo = 'E'
+  `);
+
+  const reserva_encontrada = consulta_reserva.get(id_reserva, id_usuario);
+
+  if (!reserva_encontrada) {
+    return res.status(404).json({
+      mensaje: "No se encontró una reserva de equipo a su nombre",
+    });
+  }
+
+  if (reserva_encontrada.res_estado === "Cancelada") {
+    return res.status(409).json({
+      mensaje: "Esta reserva ya fue cancelada",
+    });
+  }
+
+  if (reserva_encontrada.res_estado === "Rechazada" || reserva_encontrada.res_estado === "Finalizada") {
+    return res.status(409).json({
+      mensaje: "No se puede cancelar una reserva rechazada o finalizada",
+    });
+  }
+
+  const fecha_actual = new Date().toLocaleString("sv-SE", {
+    timeZone: "America/Guayaquil",
+  });
+
+  if (reserva_encontrada.res_inicio <= fecha_actual) {
+    return res.status(409).json({
+      mensaje: "No se puede cancelar una reserva que ya comenzó",
+    });
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE RESERVAS
+    SET res_estado = 'Cancelada'
+    WHERE res_id = ?
+      AND usu_id = ?
+      AND res_tipo = 'E'
+      AND res_estado IN ('Pendiente', 'Aprobada')
+      AND res_inicio > ?
+  `);
+
+  const resultado_actualizar = consulta_actualizar.run(id_reserva, id_usuario, fecha_actual);
+
+  if (resultado_actualizar.changes === 0) {
+    return res.status(409).json({
+      mensaje: "La reserva ya no cumple las condiciones para cancelarse",
+    });
+  }
+
+  res.json({
+    mensaje: "Reserva cancelada correctamente",
+  });
+});
+
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
 });
