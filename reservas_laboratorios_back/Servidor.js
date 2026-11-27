@@ -545,7 +545,27 @@ app.post("/reservas/reportar_incidencia", verificar_sesion_valida, (req, res) =>
     VALUES (?, ?, ?, ?)
   `);
 
-  consulta_insertar.run(id_usuario, equipo_encontrado.equ_id, descripcion_incidencia, prioridad_incidencia);
+  const resultado_insercion = consulta_insertar.run(id_usuario, equipo_encontrado.equ_id, descripcion_incidencia, prioridad_incidencia);
+
+  const id_incidencia = resultado_insercion.lastInsertRowid;
+
+  const consulta_administradores = db.prepare(`
+  SELECT usu_id
+  FROM USUARIOS
+  WHERE usu_rol = 'A'
+`);
+
+  const administradores = consulta_administradores.all();
+
+  const crear_notificacion = db.prepare(`
+  INSERT INTO NOTIFICACIONES
+  (usu_id, inc_id, not_mensaje, not_tipo)
+  VALUES (?, ?, ?, 'Incidencia')
+`);
+
+  for (const administrador of administradores) {
+    crear_notificacion.run(administrador.usu_id, id_incidencia, "Nueva incidencia reportada en el equipo " + codigo_equipo);
+  }
 
   res.status(201).json({
     mensaje: "Incidencia reportada correctamente",
@@ -569,7 +589,7 @@ app.put("/reservas/actualizar_incidencia", verificar_es_administrador, (req, res
   }
 
   const consulta_incidencia = db.prepare(`
-    SELECT inc_id
+    SELECT inc_id, usu_id, inc_estado
     FROM INCIDENCIAS
     WHERE inc_id = ?
   `);
@@ -589,6 +609,17 @@ app.put("/reservas/actualizar_incidencia", verificar_es_administrador, (req, res
   `);
 
   consulta_actualizar.run(estado_incidencia, id_incidencia);
+
+  if (incidencia_encontrada.inc_estado !== estado_incidencia) {
+
+    const crear_notificacion = db.prepare(`
+    INSERT INTO NOTIFICACIONES
+    (usu_id, inc_id, not_mensaje, not_tipo)
+    VALUES (?, ?, ?, 'Incidencia')
+  `);
+
+    crear_notificacion.run(incidencia_encontrada.usu_id, id_incidencia, "Su incidencia fue actualizada al estado: " + estado_incidencia);
+  }
 
   res.json({
     mensaje: "Estado de la incidencia actualizado correctamente",
@@ -965,10 +996,20 @@ app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) =
     VALUES (?, ?, ?, 'E', ?, ?, ?, 'Pendiente')
   `);
 
-  consulta_insertar.run(id_usuario, equipo_encontrado.lab_id, id_equipo, inicio_reserva, fin_reserva, motivo_reserva.trim());
+  const id_resultado_insercion = consulta_insertar.run(id_usuario, equipo_encontrado.lab_id, id_equipo, inicio_reserva, fin_reserva, motivo_reserva.trim());
+
+  const id_reserva = id_resultado_insercion.lastInsertRowid;
+
+  const crear_notificacion = db.prepare(`
+  INSERT INTO NOTIFICACIONES
+  (usu_id, res_id, not_mensaje, not_tipo)
+  VALUES (?, ?, ?, 'Reserva')
+`);
+
+  crear_notificacion.run(id_usuario, id_reserva, "Su reserva del equipo fue registrada correctamente");
 
   res.status(201).json({
-    mensaje: "Reserva de equipo registrada correctamente",
+    mensaje: "Reserva del equipo registrada correctamente",
   });
 });
 
@@ -1195,36 +1236,41 @@ app.put("/reservas/cancelar_reserva", verificar_sesion_valida, (req, res) => {
     });
   }
 
+  const crear_notificacion = db.prepare(`
+  INSERT INTO NOTIFICACIONES
+  (usu_id, res_id, not_mensaje, not_tipo)
+  VALUES (?, ?, ?, 'Reserva')
+`);
+
+  crear_notificacion.run(id_usuario, id_reserva, "Su reserva fue cancelada correctamente");
+
   res.json({
     mensaje: "Reserva cancelada correctamente",
   });
 });
 
-app.get('/reservas/obtener_notificaciones', verificar_sesion_valida, (req, res) => {
-
-  const id_usuario = req.session.usuarioId
+app.get("/reservas/obtener_notificaciones", verificar_sesion_valida, (req, res) => {
+  const id_usuario = req.session.usuarioId;
 
   const consulta_notificaciones = db.prepare(`
     SELECT not_id, not_mensaje, not_tipo, not_fecha, not_leida
     FROM NOTIFICACIONES
     WHERE usu_id = ?
     ORDER BY not_fecha DESC, not_id DESC
-  `)
+  `);
 
-  const notificaciones_obtenidas = consulta_notificaciones.all(id_usuario)
+  const notificaciones_obtenidas = consulta_notificaciones.all(id_usuario);
 
-  res.json(notificaciones_obtenidas)
-
-})
-app.put('/reservas/marcar_notificacion_leida', verificar_sesion_valida, (req, res) => {
-
-  const id_notificacion = req.body.id
-  const id_usuario = req.session.usuarioId
+  res.json(notificaciones_obtenidas);
+});
+app.put("/reservas/marcar_notificacion_leida", verificar_sesion_valida, (req, res) => {
+  const id_notificacion = req.body.id;
+  const id_usuario = req.session.usuarioId;
 
   if (!Number.isInteger(id_notificacion) || id_notificacion <= 0) {
     return res.status(400).json({
-      mensaje: 'El ID de la notificación no es válido'
-    })
+      mensaje: "El ID de la notificación no es válido",
+    });
   }
 
   const consulta_notificacion = db.prepare(`
@@ -1232,20 +1278,20 @@ app.put('/reservas/marcar_notificacion_leida', verificar_sesion_valida, (req, re
     FROM NOTIFICACIONES
     WHERE not_id = ?
       AND usu_id = ?
-  `)
+  `);
 
-  const notificacion_encontrada = consulta_notificacion.get(id_notificacion, id_usuario)
+  const notificacion_encontrada = consulta_notificacion.get(id_notificacion, id_usuario);
 
   if (!notificacion_encontrada) {
     return res.status(404).json({
-      mensaje: 'No se encontró una notificación a su nombre'
-    })
+      mensaje: "No se encontró una notificación a su nombre",
+    });
   }
 
   if (notificacion_encontrada.not_leida === 1) {
     return res.status(409).json({
-      mensaje: 'Esta notificación ya fue marcada como leída'
-    })
+      mensaje: "Esta notificación ya fue marcada como leída",
+    });
   }
 
   const consulta_actualizar = db.prepare(`
@@ -1254,21 +1300,20 @@ app.put('/reservas/marcar_notificacion_leida', verificar_sesion_valida, (req, re
     WHERE not_id = ?
       AND usu_id = ?
       AND not_leida = 0
-  `)
+  `);
 
-  const resultado_actualizar = consulta_actualizar.run(id_notificacion, id_usuario)
+  const resultado_actualizar = consulta_actualizar.run(id_notificacion, id_usuario);
 
   if (resultado_actualizar.changes === 0) {
     return res.status(409).json({
-      mensaje: 'La notificación ya no está pendiente'
-    })
+      mensaje: "La notificación ya no está pendiente",
+    });
   }
 
   res.json({
-    mensaje: 'Notificación marcada como leída correctamente'
-  })
-
-})
+    mensaje: "Notificación marcada como leída correctamente",
+  });
+});
 
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);

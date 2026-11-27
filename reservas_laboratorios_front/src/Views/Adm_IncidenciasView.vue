@@ -83,6 +83,18 @@ async function actualizar_incidencia() {
       'No se pudo conectar con el servidor para actualizar la incidencia'
   }
 }
+
+function mostrar_fecha_bien(fecha) {
+  return new Date(fecha.replace(' ', 'T') + 'Z').toLocaleString('es-EC', {
+    timeZone: 'America/Guayaquil',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+}
 </script>
 
 <template>
@@ -120,7 +132,7 @@ async function actualizar_incidencia() {
             <td>{{ incidencia.inc_descripcion }}</td>
             <td>{{ incidencia.inc_prioridad }}</td>
             <td>{{ incidencia.inc_estado }}</td>
-            <td>{{ incidencia.inc_fecha }}</td>
+            <td>{{ mostrar_fecha_bien(incidencia.inc_fecha) }}</td>
             <td>
               <button type="button" @click="abrir_formulario_actualizar(incidencia)">
                 Actualizar

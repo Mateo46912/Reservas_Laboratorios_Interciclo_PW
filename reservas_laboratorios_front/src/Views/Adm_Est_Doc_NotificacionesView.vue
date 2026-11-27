@@ -53,10 +53,21 @@ async function marcar_como_leida(notificacion) {
 
     mensaje_error.value = ''
     obtener_notificaciones()
-
   } catch (error) {
     mensaje_error.value = 'No se pudo conectar con el servidor'
   }
+}
+
+function mostrar_fecha_bien(fecha) {
+  return new Date(fecha.replace(' ', 'T') + 'Z').toLocaleString('es-EC', {
+    timeZone: 'America/Guayaquil',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
 }
 </script>
 
@@ -87,7 +98,7 @@ async function marcar_como_leida(notificacion) {
           <tr v-for="notificacion in notificaciones_obtenidas" :key="notificacion.not_id">
             <td>{{ notificacion.not_mensaje }}</td>
             <td>{{ notificacion.not_tipo }}</td>
-            <td>{{ notificacion.not_fecha }}</td>
+            <td>{{ mostrar_fecha_bien(notificacion.not_fecha) }}</td>
             <td>
               <button
                 type="button"
