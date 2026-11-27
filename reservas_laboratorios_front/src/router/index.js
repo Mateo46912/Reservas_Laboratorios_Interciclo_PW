@@ -9,6 +9,7 @@ import AdministradorView from '../Views/AdministradorView.vue'
 import Adm_IncidenciasView from '../Views/Adm_IncidenciasView.vue'
 import Adm_LaboratoriosView from '../Views/Adm_LaboratoriosView.vue'
 import Est_ReservasView from '../Views/Est_ReservasView.vue'
+import Est_Historial_ReservasView from '../Views/Est_Historial_ReservasView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -59,6 +60,11 @@ const router = createRouter({
     {
       path: '/estudiante/reservas',
       component: Est_ReservasView,
+      meta: { rol: 'E' },
+    },
+    {
+      path: '/estudiante/historial',
+      component: Est_Historial_ReservasView,
       meta: { rol: 'E' },
     },
   ],
