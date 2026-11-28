@@ -285,10 +285,10 @@ app.put("/reservas/actualizar_usuarios", verificar_es_administrador, (req, res) 
 
 app.get("/reservas/obtener_equipos", verificar_es_administrador, (req, res) => {
   const consulta_equipos = db.prepare(`
-    SELECT equ_codigo, equ_tipo, lab_nombre, equ_estado
-    FROM EQUIPOS
-    INNER JOIN LABORATORIOS
-    ON EQUIPOS.lab_id = LABORATORIOS.lab_id
+    SELECT equ_codigo, equ_tipo, e.lab_id, lab_nombre, equ_estado
+    FROM EQUIPOS e
+    INNER JOIN LABORATORIOS l
+    ON e.lab_id = l.lab_id
   `);
 
   const equipos_obtenidos = consulta_equipos.all();
@@ -473,20 +473,21 @@ app.put("/reservas/actualizar_equipo", verificar_es_administrador, (req, res) =>
 
 app.get("/reservas/obtener_incidencias", verificar_es_administrador, (req, res) => {
   const consulta_incidencias = db.prepare(`
-    SELECT
-      inc_id,
-      usu_nombre,
-      equ_codigo,
-      inc_descripcion,
-      inc_prioridad,
-      inc_estado,
-      inc_fecha
-    FROM INCIDENCIAS
-    INNER JOIN USUARIOS
-    ON INCIDENCIAS.usu_id = USUARIOS.usu_id
-    INNER JOIN EQUIPOS
-    ON INCIDENCIAS.equ_id = EQUIPOS.equ_id
-  `);
+  SELECT
+    inc_id,
+    usu_nombre,
+    equ_codigo,
+    equ_estado,
+    inc_descripcion,
+    inc_prioridad,
+    inc_estado,
+    inc_fecha
+  FROM INCIDENCIAS
+  INNER JOIN USUARIOS
+  ON INCIDENCIAS.usu_id = USUARIOS.usu_id
+  INNER JOIN EQUIPOS
+  ON INCIDENCIAS.equ_id = EQUIPOS.equ_id
+`);
 
   const incidencias_obtenidas = consulta_incidencias.all();
 
@@ -575,8 +576,9 @@ app.post("/reservas/reportar_incidencia", verificar_sesion_valida, (req, res) =>
 app.put("/reservas/actualizar_incidencia", verificar_es_administrador, (req, res) => {
   const id_incidencia = req.body.id;
   const estado_incidencia = req.body.estado;
+  const estado_equipo = req.body.estado_equipo;
 
-  if (!id_incidencia || !estado_incidencia) {
+  if (!Number.isInteger(id_incidencia) || id_incidencia <= 0 || !estado_incidencia || !estado_equipo) {
     return res.status(400).json({
       mensaje: "Todos los campos son obligatorios",
     });
@@ -588,8 +590,14 @@ app.put("/reservas/actualizar_incidencia", verificar_es_administrador, (req, res
     });
   }
 
+  if (estado_equipo !== "Operativo" && estado_equipo !== "Dañado" && estado_equipo !== "En reparación") {
+    return res.status(400).json({
+      mensaje: "El estado del equipo no es válido",
+    });
+  }
+
   const consulta_incidencia = db.prepare(`
-    SELECT inc_id, usu_id, inc_estado
+    SELECT inc_id, usu_id, equ_id, inc_estado
     FROM INCIDENCIAS
     WHERE inc_id = ?
   `);
@@ -602,27 +610,38 @@ app.put("/reservas/actualizar_incidencia", verificar_es_administrador, (req, res
     });
   }
 
-  const consulta_actualizar = db.prepare(`
+  const consulta_actualizar_incidencia = db.prepare(`
     UPDATE INCIDENCIAS
     SET inc_estado = ?
     WHERE inc_id = ?
   `);
 
-  consulta_actualizar.run(estado_incidencia, id_incidencia);
+  const consulta_actualizar_equipo = db.prepare(`
+    UPDATE EQUIPOS
+    SET equ_estado = ?
+    WHERE equ_id = ?
+  `);
 
-  if (incidencia_encontrada.inc_estado !== estado_incidencia) {
-
-    const crear_notificacion = db.prepare(`
+  const consulta_notificacion = db.prepare(`
     INSERT INTO NOTIFICACIONES
     (usu_id, inc_id, not_mensaje, not_tipo)
     VALUES (?, ?, ?, 'Incidencia')
   `);
 
-    crear_notificacion.run(incidencia_encontrada.usu_id, id_incidencia, "Su incidencia fue actualizada al estado: " + estado_incidencia);
-  }
+  const actualizar_todo = db.transaction(() => {
+    consulta_actualizar_incidencia.run(estado_incidencia, id_incidencia);
+
+    consulta_actualizar_equipo.run(estado_equipo, incidencia_encontrada.equ_id);
+
+    if (incidencia_encontrada.inc_estado !== estado_incidencia) {
+      consulta_notificacion.run(incidencia_encontrada.usu_id, id_incidencia, "Su incidencia fue actualizada al estado: " + estado_incidencia);
+    }
+  });
+
+  actualizar_todo();
 
   res.json({
-    mensaje: "Estado de la incidencia actualizado correctamente",
+    mensaje: "Incidencia y equipo actualizados correctamente",
   });
 });
 
@@ -914,7 +933,7 @@ app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) =
 
   const consulta_equipo = db.prepare(`
     SELECT EQUIPOS.equ_id, EQUIPOS.equ_estado,
-           LABORATORIOS.lab_id, LABORATORIOS.lab_estado
+           LABORATORIOS.lab_id, LABORATORIOS.lab_estado, LABORATORIOS.lab_capacidad
     FROM EQUIPOS
     INNER JOIN LABORATORIOS ON EQUIPOS.lab_id = LABORATORIOS.lab_id
     WHERE EQUIPOS.equ_id = ?
@@ -974,8 +993,12 @@ app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) =
   SELECT res_id
   FROM RESERVAS
   WHERE lab_id = ?
-    AND (equ_id = ? OR res_tipo = 'L')
-    AND res_estado IN ('Pendiente', 'Aprobada')
+    AND (
+      (equ_id = ? AND res_tipo = 'E'
+       AND res_estado IN ('Pendiente', 'Aprobada'))
+      OR
+      (res_tipo = 'L' AND res_estado = 'Aprobada')
+    )
     AND res_inicio < ?
     AND res_fin > ?
 `);
@@ -989,11 +1012,29 @@ app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) =
     });
   }
 
+  const consulta_capacidad = db.prepare(`
+  SELECT COUNT(*) AS ocupados
+  FROM RESERVAS
+  WHERE lab_id = ?
+    AND res_tipo = 'E'
+    AND res_estado IN ('Pendiente', 'Aprobada')
+    AND res_inicio < ?
+    AND res_fin > ?
+`);
+
+  const resultado_capacidad = consulta_capacidad.get(equipo_encontrado.lab_id, fin_reserva, inicio_reserva);
+
+  if (resultado_capacidad.ocupados >= equipo_encontrado.lab_capacidad) {
+    return res.status(409).json({
+      mensaje: "El laboratorio alcanzó su capacidad máxima en ese horario",
+    });
+  }
+
   const consulta_insertar = db.prepare(`
     INSERT INTO RESERVAS
     (usu_id, lab_id, equ_id, res_tipo, res_inicio,
      res_fin, res_motivo, res_estado)
-    VALUES (?, ?, ?, 'E', ?, ?, ?, 'Pendiente')
+    VALUES (?, ?, ?, 'E', ?, ?, ?, 'Aprobada')
   `);
 
   const id_resultado_insercion = consulta_insertar.run(id_usuario, equipo_encontrado.lab_id, id_equipo, inicio_reserva, fin_reserva, motivo_reserva.trim());
@@ -1086,8 +1127,12 @@ app.post("/reservas/consultar_horarios_disponibles", verificar_sesion_valida, (r
   SELECT res_inicio AS inicio, res_fin AS fin
   FROM RESERVAS
   WHERE lab_id = ?
-    AND (equ_id = ? OR res_tipo = 'L')
-    AND res_estado IN ('Pendiente', 'Aprobada')
+    AND (
+      (equ_id = ? AND res_tipo = 'E'
+      AND res_estado IN ('Pendiente', 'Aprobada'))
+      OR
+      (res_tipo = 'L' AND res_estado = 'Aprobada')
+    )
     AND res_inicio <= ?
     AND res_fin > ?
 `);
@@ -1146,6 +1191,19 @@ app.get("/reservas/obtener_mis_reservas", verificar_sesion_valida, (req, res) =>
       mensaje: "Solo los estudiantes pueden consultar sus reservas",
     });
   }
+
+  const fecha_actual = new Date().toLocaleString("sv-SE", {
+    timeZone: "America/Guayaquil",
+  });
+
+  const consulta_finalizar = db.prepare(`
+  UPDATE RESERVAS
+  SET res_estado = 'Finalizada'
+  WHERE res_estado = 'Aprobada'
+    AND res_fin <= ?
+`);
+
+  consulta_finalizar.run(fecha_actual);
 
   const consulta_reservas = db.prepare(`
     SELECT RESERVAS.res_id, EQUIPOS.equ_codigo, EQUIPOS.equ_tipo,

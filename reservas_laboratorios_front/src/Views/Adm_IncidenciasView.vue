@@ -12,9 +12,12 @@ const incidencia_seleccionada = ref(null)
 const estado_incidencia_actualizar = ref('')
 const mensaje_error_actualizar = ref('')
 
+const estado_equipo_actualizar = ref('')
+
 function abrir_formulario_actualizar(incidencia) {
   incidencia_seleccionada.value = incidencia.inc_id
   estado_incidencia_actualizar.value = incidencia.inc_estado
+  estado_equipo_actualizar.value = incidencia.equ_estado
   mensaje_error_actualizar.value = ''
 
   const dialog_actualizar = document.getElementById('dialog_actualizar_incidencia')
@@ -63,6 +66,7 @@ async function actualizar_incidencia() {
         body: JSON.stringify({
           id: incidencia_seleccionada.value,
           estado: estado_incidencia_actualizar.value,
+          estado_equipo: estado_equipo_actualizar.value,
         }),
       },
     )
@@ -158,6 +162,14 @@ function mostrar_fecha_bien(fecha) {
           <option value="Pendiente">Pendiente</option>
           <option value="En revisión">En revisión</option>
           <option value="Resuelta">Resuelta</option>
+        </select>
+
+        <label for="estado_equipo_actualizar">Estado del equipo:</label>
+
+        <select id="estado_equipo_actualizar" v-model="estado_equipo_actualizar" required>
+          <option value="Operativo">Operativo</option>
+          <option value="Dañado">Dañado</option>
+          <option value="En reparación">En reparación</option>
         </select>
 
         <button type="button" @click="cerrar_formulario_actualizar">Cancelar</button>

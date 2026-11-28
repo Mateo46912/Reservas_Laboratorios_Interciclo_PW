@@ -27,7 +27,8 @@ function cerrar_formulario() {
   obtener_dialog_usuario.close()
 }
 
-function abrir_formulario_eliminar() {
+function abrir_formulario_eliminar(usuario) {
+  correo_usuario_a_eliminar.value = usuario.usu_correo
   mensaje_error_eliminar.value = ''
   const obtener_dialog_eliminar = document.getElementById('dialog_eliminar_usuario')
   obtener_dialog_eliminar.showModal()
@@ -38,7 +39,11 @@ function cerrar_formulario_eliminar() {
   obtener_dialog_eliminar.close()
 }
 
-function abrir_formulario_actualizar() {
+function abrir_formulario_actualizar(usuario) {
+  correo_usuario_actual.value = usuario.usu_correo
+  nombre_usuario_actualizado.value = usuario.usu_nombre
+  correo_usuario_actualizado.value = usuario.usu_correo
+  rol_usuario_actualizado.value = usuario.usu_rol
   mensaje_error_actualizar.value = ''
 
   const obtener_dialog_actualizar = document.getElementById('dialog_actualizar_usuario')
@@ -197,8 +202,6 @@ async function actualizar_usuario() {
       <h2>Usuarios registrados</h2>
 
       <button type="button" @click="abrir_formulario">Registrar usuario</button>
-      <button type="button" @click="abrir_formulario_eliminar">Eliminar un usuario</button>
-      <button type="button" @click="abrir_formulario_actualizar">Actualizar usuario</button>
 
       <p v-if="mensaje_error">{{ mensaje_error }}</p>
 
@@ -208,6 +211,7 @@ async function actualizar_usuario() {
             <th scope="col">Nombre</th>
             <th scope="col">Correo</th>
             <th scope="col">Rol</th>
+            <th scope="col">Acciones</th>
           </tr>
         </thead>
 
@@ -216,6 +220,15 @@ async function actualizar_usuario() {
             <td>{{ usuario.usu_nombre }}</td>
             <td>{{ usuario.usu_correo }}</td>
             <td>{{ usuario.usu_rol === 'D' ? 'Docente' : 'Estudiante' }}</td>
+            <td>
+              <button type="button" @click="abrir_formulario_actualizar(usuario)">
+                Actualizar
+              </button>
+
+              <button type="button" @click="abrir_formulario_eliminar(usuario)">
+                Eliminar
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -253,42 +266,27 @@ async function actualizar_usuario() {
     <dialog id="dialog_eliminar_usuario" aria-labelledby="titulo_eliminar">
       <h2 id="titulo_eliminar">Eliminar usuario</h2>
 
-      <p>Ingrese el correo electrónico del usuario que desea eliminar.</p>
+      <p>¿Está seguro de eliminar este usuario?</p>
 
       <p v-if="mensaje_error_eliminar">
         {{ mensaje_error_eliminar }}
       </p>
 
       <form @submit.prevent="eliminar_usuario">
-        <label for="correo_usuario_a_eliminar">Correo electrónico</label>
-        <input
-          id="correo_usuario_a_eliminar"
-          type="email"
-          v-model="correo_usuario_a_eliminar"
-          required
-        />
+        <button type="button" @click="cerrar_formulario_eliminar">No, cancelar</button>
 
-        <button type="button" @click="cerrar_formulario_eliminar">Cancelar</button>
-
-        <button type="submit">Eliminar usuario</button>
+        <button type="submit">Sí, eliminar</button>
       </form>
     </dialog>
 
     <dialog id="dialog_actualizar_usuario" aria-labelledby="titulo_actualizar_usuario">
       <h2 id="titulo_actualizar_usuario">Actualizar usuario</h2>
 
-      <p>
-        Ingrese el correo actual del usuario que desea actualizar y los nuevos datos que tendra.
-      </p>
-
       <p v-if="mensaje_error_actualizar">
         {{ mensaje_error_actualizar }}
       </p>
 
       <form @submit.prevent="actualizar_usuario">
-        <label for="correo_usuario_actual">Correo actual del usuario</label>
-        <input id="correo_usuario_actual" type="email" v-model="correo_usuario_actual" required />
-
         <label for="nombre_usuario_actualizado">Nuevo nombre completo</label>
         <input
           id="nombre_usuario_actualizado"

@@ -35,7 +35,8 @@ function cerrar_formulario() {
   dialog_crear_equipo.close()
 }
 
-function abrir_formulario_eliminar() {
+function abrir_formulario_eliminar(equipo) {
+  codigo_equipo_eliminar.value = equipo.equ_codigo
   mensaje_error_eliminar.value = ''
 
   const obtener_dialog_eliminar = document.getElementById('dialog_eliminar_equipo')
@@ -47,7 +48,12 @@ function cerrar_formulario_eliminar() {
   obtener_dialog_eliminar.close()
 }
 
-function abrir_formulario_actualizar() {
+function abrir_formulario_actualizar(equipo) {
+  codigo_equipo_actual.value = equipo.equ_codigo
+  codigo_equipo_nuevo.value = equipo.equ_codigo
+  tipo_equipo_nuevo.value = equipo.equ_tipo
+  laboratorio_equipo_nuevo.value = equipo.lab_id ?? ''
+  estado_equipo_nuevo.value = equipo.equ_estado
   mensaje_error_actualizar.value = ''
 
   const obtener_dialog_actualizar = document.getElementById('dialog_actualizar_equipo')
@@ -198,8 +204,6 @@ async function actualizar_equipo() {
       </button>
 
       <button type="button" @click="abrir_formulario">Registrar equipo</button>
-      <button type="button" @click="abrir_formulario_eliminar">Eliminar equipo</button>
-      <button type="button" @click="abrir_formulario_actualizar">Actualizar equipo</button>
     </header>
 
     <section>
@@ -214,6 +218,7 @@ async function actualizar_equipo() {
             <th scope="col">Tipo</th>
             <th scope="col">Laboratorio</th>
             <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
           </tr>
         </thead>
 
@@ -223,6 +228,15 @@ async function actualizar_equipo() {
             <td>{{ equipo.equ_tipo }}</td>
             <td>{{ equipo.lab_nombre }}</td>
             <td>{{ equipo.equ_estado }}</td>
+            <td>
+              <button type="button" @click="abrir_formulario_actualizar(equipo)">
+                Actualizar
+              </button>
+
+              <button type="button" @click="abrir_formulario_eliminar(equipo)">
+                Eliminar
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -266,35 +280,27 @@ async function actualizar_equipo() {
     <dialog id="dialog_eliminar_equipo" aria-labelledby="titulo_eliminar_equipo">
       <h2 id="titulo_eliminar_equipo">Eliminar equipo</h2>
 
-      <p>Ingrese el código del equipo que desea eliminar.</p>
+      <p>¿Está seguro de eliminar este equipo?</p>
 
       <p v-if="mensaje_error_eliminar">
         {{ mensaje_error_eliminar }}
       </p>
 
       <form @submit.prevent="eliminar_equipo">
-        <label for="codigo_equipo_eliminar">Código del equipo</label>
-        <input id="codigo_equipo_eliminar" type="text" v-model="codigo_equipo_eliminar" required />
+        <button type="button" @click="cerrar_formulario_eliminar">No, cancelar</button>
 
-        <button type="button" @click="cerrar_formulario_eliminar">Cancelar</button>
-
-        <button type="submit">Eliminar equipo</button>
+        <button type="submit">Sí, eliminar</button>
       </form>
     </dialog>
 
     <dialog id="dialog_actualizar_equipo" aria-labelledby="titulo_actualizar_equipo">
       <h2 id="titulo_actualizar_equipo">Actualizar equipo</h2>
 
-      <p>Ingrese el código actual del equipo y los nuevos datos del equipo.</p>
-
       <p v-if="mensaje_error_actualizar">
         {{ mensaje_error_actualizar }}
       </p>
 
       <form @submit.prevent="actualizar_equipo">
-        <label for="codigo_equipo_actual">Código actual del equipo</label>
-        <input id="codigo_equipo_actual" type="text" v-model="codigo_equipo_actual" required />
-
         <label for="codigo_equipo_nuevo">Nuevo código del equipo</label>
         <input id="codigo_equipo_nuevo" type="text" v-model="codigo_equipo_nuevo" required />
 

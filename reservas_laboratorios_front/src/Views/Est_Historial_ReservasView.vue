@@ -75,6 +75,17 @@ async function cancelar_reserva() {
     mensaje_error_cancelar.value = 'No se pudo conectar con el servidor para cancelar la reserva'
   }
 }
+
+function mostrar_fecha_bien(fecha) {
+  return new Date(fecha.replace(' ', 'T')).toLocaleString('es-EC', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+}
 </script>
 
 <template>
@@ -111,8 +122,8 @@ async function cancelar_reserva() {
             <td>{{ reserva.equ_codigo }}</td>
             <td>{{ reserva.equ_tipo }}</td>
             <td>{{ reserva.lab_nombre }}</td>
-            <td>{{ reserva.res_inicio }}</td>
-            <td>{{ reserva.res_fin }}</td>
+            <td>{{ mostrar_fecha_bien(reserva.res_inicio) }}</td>
+            <td>{{ mostrar_fecha_bien(reserva.res_fin) }}</td>
             <td>{{ reserva.res_motivo }}</td>
             <td>{{ reserva.res_estado }}</td>
             <td>
