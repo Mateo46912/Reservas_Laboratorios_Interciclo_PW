@@ -145,7 +145,7 @@ async function consultar_horarios_disponibles() {
     <section>
       <h2>Equipos disponibles para reservar</h2>
 
-      <p v-if="mensaje_error">{{ mensaje_error }}</p>
+      <p v-if="mensaje_error" class="mensaje-error">{{ mensaje_error }}</p>
 
       <table>
         <thead>
@@ -179,7 +179,7 @@ async function consultar_horarios_disponibles() {
 
       <p>Ingrese los datos de la reserva.</p>
 
-      <p v-if="mensaje_error_reserva">
+      <p v-if="mensaje_error_reserva" class="mensaje-error">
         {{ mensaje_error_reserva }}
       </p>
 
@@ -214,7 +214,7 @@ async function consultar_horarios_disponibles() {
         Consultar horarios disponibles
       </button>
 
-      <p v-if="mensaje_error_horarios">
+      <p v-if="mensaje_error_horarios" class="mensaje-error">
         {{ mensaje_error_horarios }}
       </p>
 
@@ -228,7 +228,7 @@ async function consultar_horarios_disponibles() {
         </ul>
       </div>
 
-      <p v-else-if="mensaje_error_horarios">
+      <p v-else-if="mensaje_error_horarios" class="mensaje-error">
         {{ mensaje_error_horarios }}
       </p>
     </dialog>

@@ -80,7 +80,7 @@ function mostrar_fecha_bien(fecha) {
     <section>
       <h2>Notificaciones recibidas</h2>
 
-      <p v-if="mensaje_error">{{ mensaje_error }}</p>
+      <p v-if="mensaje_error" class="mensaje-error">{{ mensaje_error }}</p>
 
       <p v-if="notificaciones_obtenidas.length === 0 && !mensaje_error">No tiene notificaciones.</p>
 

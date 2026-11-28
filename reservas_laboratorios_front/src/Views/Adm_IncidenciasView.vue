@@ -114,7 +114,7 @@ function mostrar_fecha_bien(fecha) {
     <section>
       <h2>Incidencias registradas</h2>
 
-      <p v-if="mensaje_error">{{ mensaje_error }}</p>
+      <p v-if="mensaje_error" class="mensaje-error">{{ mensaje_error }}</p>
 
       <table>
         <thead>
@@ -151,7 +151,7 @@ function mostrar_fecha_bien(fecha) {
 
       <p>Seleccione el nuevo estado de la incidencia.</p>
 
-      <p v-if="mensaje_error_actualizar">
+      <p v-if="mensaje_error_actualizar" class="mensaje-error">
         {{ mensaje_error_actualizar }}
       </p>
 

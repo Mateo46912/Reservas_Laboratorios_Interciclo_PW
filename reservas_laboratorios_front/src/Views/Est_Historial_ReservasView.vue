@@ -101,7 +101,7 @@ function mostrar_fecha_bien(fecha) {
     <section>
       <h2>Mis reservas</h2>
 
-      <p v-if="mensaje_error">{{ mensaje_error }}</p>
+      <p v-if="mensaje_error" class="mensaje-error">{{ mensaje_error }}</p>
 
       <table>
         <thead>
@@ -141,7 +141,7 @@ function mostrar_fecha_bien(fecha) {
 
       <p>¿Está seguro de cancelar esta reserva?</p>
 
-      <p v-if="mensaje_error_cancelar">
+      <p v-if="mensaje_error_cancelar" class="mensaje-error">
         {{ mensaje_error_cancelar }}
       </p>
 

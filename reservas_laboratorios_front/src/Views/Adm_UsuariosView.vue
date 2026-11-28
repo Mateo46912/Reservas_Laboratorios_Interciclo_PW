@@ -203,7 +203,7 @@ async function actualizar_usuario() {
 
       <button type="button" @click="abrir_formulario">Registrar usuario</button>
 
-      <p v-if="mensaje_error">{{ mensaje_error }}</p>
+      <p v-if="mensaje_error" class="mensaje-error">{{ mensaje_error }}</p>
 
       <table>
         <thead>
@@ -237,7 +237,7 @@ async function actualizar_usuario() {
     <dialog id="dialog_crear_usuario" aria-labelledby="titulo_registro">
       <h2 id="titulo_registro">Registro de usuarios</h2>
 
-      <p v-if="mensaje_error_registro">
+      <p v-if="mensaje_error_registro" class="mensaje-error">
         {{ mensaje_error_registro }}
       </p>
 
@@ -268,7 +268,7 @@ async function actualizar_usuario() {
 
       <p>¿Está seguro de eliminar este usuario?</p>
 
-      <p v-if="mensaje_error_eliminar">
+      <p v-if="mensaje_error_eliminar" class="mensaje-error">
         {{ mensaje_error_eliminar }}
       </p>
 
@@ -282,7 +282,7 @@ async function actualizar_usuario() {
     <dialog id="dialog_actualizar_usuario" aria-labelledby="titulo_actualizar_usuario">
       <h2 id="titulo_actualizar_usuario">Actualizar usuario</h2>
 
-      <p v-if="mensaje_error_actualizar">
+      <p v-if="mensaje_error_actualizar" class="mensaje-error">
         {{ mensaje_error_actualizar }}
       </p>
 

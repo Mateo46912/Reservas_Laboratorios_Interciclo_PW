@@ -220,7 +220,7 @@ async function eliminar_laboratorio() {
     <section>
       <h2>Laboratorios registrados</h2>
 
-      <p v-if="mensaje_error">{{ mensaje_error }}</p>
+      <p v-if="mensaje_error" class="mensaje-error">{{ mensaje_error }}</p>
 
       <button type="button" @click="abrir_formulario_crear">Registrar laboratorio</button>
 
@@ -262,7 +262,7 @@ async function eliminar_laboratorio() {
     <dialog id="dialog_crear_laboratorio" aria-labelledby="titulo_crear_laboratorio">
       <h2 id="titulo_crear_laboratorio">Registrar laboratorio</h2>
 
-      <p v-if="mensaje_error_crear">
+      <p v-if="mensaje_error_crear" class="mensaje-error">
         {{ mensaje_error_crear }}
       </p>
 
@@ -302,7 +302,7 @@ async function eliminar_laboratorio() {
     <dialog id="dialog_actualizar_laboratorio" aria-labelledby="titulo_actualizar_laboratorio">
       <h2 id="titulo_actualizar_laboratorio">Actualizar laboratorio</h2>
 
-      <p v-if="mensaje_error_actualizar">
+      <p v-if="mensaje_error_actualizar" class="mensaje-error">
         {{ mensaje_error_actualizar }}
       </p>
 
@@ -361,7 +361,7 @@ async function eliminar_laboratorio() {
 
       <p>¿Está seguro de eliminar este laboratorio?</p>
 
-      <p v-if="mensaje_error_eliminar">
+      <p v-if="mensaje_error_eliminar" class="mensaje-error">
         {{ mensaje_error_eliminar }}
       </p>
 

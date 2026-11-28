@@ -203,13 +203,15 @@ async function actualizar_equipo() {
         Volver al panel del administrador
       </button>
 
-      <button type="button" @click="abrir_formulario">Registrar equipo</button>
+      
     </header>
 
     <section>
       <h2>Equipos registrados</h2>
 
-      <p v-if="mensaje_error">{{ mensaje_error }}</p>
+      <button type="button" @click="abrir_formulario">Registrar equipo</button>
+
+      <p v-if="mensaje_error" class="mensaje-error">{{ mensaje_error }}</p>
 
       <table>
         <thead>
@@ -245,7 +247,7 @@ async function actualizar_equipo() {
     <dialog id="dialog_crear_equipo" aria-labelledby="titulo_registro_equipo">
       <h2 id="titulo_registro_equipo">Registro de nuevos equipos</h2>
 
-      <p v-if="mensaje_error_registro">
+      <p v-if="mensaje_error_registro" class="mensaje-error">
         {{ mensaje_error_registro }}
       </p>
 
@@ -282,7 +284,7 @@ async function actualizar_equipo() {
 
       <p>¿Está seguro de eliminar este equipo?</p>
 
-      <p v-if="mensaje_error_eliminar">
+      <p v-if="mensaje_error_eliminar" class="mensaje-error">
         {{ mensaje_error_eliminar }}
       </p>
 
@@ -296,7 +298,7 @@ async function actualizar_equipo() {
     <dialog id="dialog_actualizar_equipo" aria-labelledby="titulo_actualizar_equipo">
       <h2 id="titulo_actualizar_equipo">Actualizar equipo</h2>
 
-      <p v-if="mensaje_error_actualizar">
+      <p v-if="mensaje_error_actualizar" class="mensaje-error">
         {{ mensaje_error_actualizar }}
       </p>
 

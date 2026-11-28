@@ -92,7 +92,7 @@ async function reportar_incidencia() {
 
     <p>Ingrese los datos del equipo que presenta algún problema.</p>
 
-    <p v-if="mensaje_error_incidencia">
+    <p v-if="mensaje_error_incidencia" class="mensaje-error">
       {{ mensaje_error_incidencia }}
     </p>
 
