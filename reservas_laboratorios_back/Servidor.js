@@ -1373,6 +1373,241 @@ app.put("/reservas/marcar_notificacion_leida", verificar_sesion_valida, (req, re
   });
 });
 
+
+
+app.get("/reservas/obtener_horarios", verificar_es_administrador, (req, res) => {
+
+  const consulta_horarios = db.prepare(`
+    SELECT hor_id, HORARIOS.lab_id, lab_nombre,
+           hor_dia, hor_inicio, hor_fin
+    FROM HORARIOS
+    INNER JOIN LABORATORIOS
+    ON HORARIOS.lab_id = LABORATORIOS.lab_id
+    ORDER BY HORARIOS.lab_id, hor_dia, hor_inicio
+  `);
+
+  const horarios_obtenidos = consulta_horarios.all();
+
+  res.json(horarios_obtenidos);
+
+});
+
+app.post("/reservas/crear_horarios", verificar_es_administrador, (req, res) => {
+  const id_laboratorio = req.body.lab_id;
+  const dia_horario = req.body.dia;
+  const hora_inicio = req.body.inicio;
+  const hora_fin = req.body.fin;
+
+  if (!Number.isInteger(id_laboratorio) || !Number.isInteger(dia_horario) ||
+      typeof hora_inicio !== "string" || typeof hora_fin !== "string") {
+    return res.status(400).json({
+      mensaje: "Ingrese correctamente los campos obligatorios",
+    });
+  }
+
+  if (dia_horario < 1 || dia_horario > 7) {
+    return res.status(400).json({
+      mensaje: "El día seleccionado no es válido",
+    });
+  }
+
+  const formato_hora = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+  if (!formato_hora.test(hora_inicio) || !formato_hora.test(hora_fin)) {
+    return res.status(400).json({
+      mensaje: "Ingrese horas válidas",
+    });
+  }
+
+  if (hora_inicio >= hora_fin) {
+    return res.status(400).json({
+      mensaje: "La hora de inicio debe ser menor a la hora de finalización",
+    });
+  }
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio);
+
+  if (!laboratorio_encontrado) {
+    return res.status(404).json({
+      mensaje: "El laboratorio no existe",
+    });
+  }
+
+  const consulta_horario = db.prepare(`
+    SELECT hor_id
+    FROM HORARIOS
+    WHERE lab_id = ?
+      AND hor_dia = ?
+      AND hor_inicio < ?
+      AND hor_fin > ?
+  `);
+
+  const horario_encontrado = consulta_horario.get(
+    id_laboratorio, dia_horario, hora_fin, hora_inicio
+  );
+
+  if (horario_encontrado) {
+    return res.status(409).json({
+      mensaje: "Ya existe un horario dentro de esa franja",
+    });
+  }
+
+  const consulta_insertar = db.prepare(`
+    INSERT INTO HORARIOS
+    (lab_id, hor_dia, hor_inicio, hor_fin)
+    VALUES (?, ?, ?, ?)
+  `);
+
+  consulta_insertar.run(
+    id_laboratorio, dia_horario, hora_inicio, hora_fin
+  );
+
+  res.status(201).json({
+    mensaje: "Horario registrado correctamente",
+  });
+});
+
+
+app.put("/reservas/actualizar_horarios", verificar_es_administrador, (req, res) => {
+  const id_horario = req.body.id;
+  const id_laboratorio = req.body.lab_id;
+  const dia_horario = req.body.dia;
+  const hora_inicio = req.body.inicio;
+  const hora_fin = req.body.fin;
+
+  if (!Number.isInteger(id_horario) || !Number.isInteger(id_laboratorio) ||
+      !Number.isInteger(dia_horario) || typeof hora_inicio !== "string" ||
+      typeof hora_fin !== "string") {
+    return res.status(400).json({
+      mensaje: "Ingrese correctamente los campos obligatorios",
+    });
+  }
+
+  if (dia_horario < 1 || dia_horario > 7) {
+    return res.status(400).json({
+      mensaje: "El día seleccionado no es válido",
+    });
+  }
+
+  const formato_hora = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+  if (!formato_hora.test(hora_inicio) || !formato_hora.test(hora_fin)) {
+    return res.status(400).json({
+      mensaje: "Ingrese horas válidas",
+    });
+  }
+
+  if (hora_inicio >= hora_fin) {
+    return res.status(400).json({
+      mensaje: "La hora de inicio debe ser menor a la hora de finalización",
+    });
+  }
+
+  const consulta_horario = db.prepare(`
+    SELECT hor_id
+    FROM HORARIOS
+    WHERE hor_id = ?
+  `);
+
+  const horario_encontrado = consulta_horario.get(id_horario);
+
+  if (!horario_encontrado) {
+    return res.status(404).json({
+      mensaje: "El horario no existe",
+    });
+  }
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio);
+
+  if (!laboratorio_encontrado) {
+    return res.status(404).json({
+      mensaje: "El laboratorio no existe",
+    });
+  }
+
+  const consulta_horario_repetido = db.prepare(`
+    SELECT hor_id
+    FROM HORARIOS
+    WHERE lab_id = ?
+      AND hor_dia = ?
+      AND hor_id != ?
+      AND hor_inicio < ?
+      AND hor_fin > ?
+  `);
+
+  const horario_repetido = consulta_horario_repetido.get(
+    id_laboratorio, dia_horario, id_horario, hora_fin, hora_inicio
+  );
+
+  if (horario_repetido) {
+    return res.status(409).json({
+      mensaje: "Ya existe un horario dentro de esa franja",
+    });
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE HORARIOS
+    SET lab_id = ?, hor_dia = ?, hor_inicio = ?, hor_fin = ?
+    WHERE hor_id = ?
+  `);
+
+  consulta_actualizar.run(
+    id_laboratorio, dia_horario, hora_inicio, hora_fin, id_horario
+  );
+
+  res.json({
+    mensaje: "Horario actualizado correctamente",
+  });
+});
+
+app.delete("/reservas/eliminar_horarios", verificar_es_administrador, (req, res) => {
+  const id_horario = req.body.id;
+
+  if (!Number.isInteger(id_horario)) {
+    return res.status(400).json({
+      mensaje: "Seleccione un horario válido",
+    });
+  }
+
+  const consulta_horario = db.prepare(`
+    SELECT hor_id
+    FROM HORARIOS
+    WHERE hor_id = ?
+  `);
+
+  const horario_encontrado = consulta_horario.get(id_horario);
+
+  if (!horario_encontrado) {
+    return res.status(404).json({
+      mensaje: "El horario no existe",
+    });
+  }
+
+  const consulta_eliminar = db.prepare(`
+    DELETE FROM HORARIOS
+    WHERE hor_id = ?
+  `);
+
+  consulta_eliminar.run(id_horario);
+
+  res.json({
+    mensaje: "Horario eliminado correctamente",
+  });
+});
+
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
 });
+
