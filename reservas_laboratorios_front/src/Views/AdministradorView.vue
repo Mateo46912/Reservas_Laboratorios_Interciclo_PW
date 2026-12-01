@@ -49,6 +49,11 @@ async function cerrar_sesion() {
         Gestionar horarios
       </button>
 
+      <button type="button" @click="router.push('/admin/bloqueos')">
+        Gestionar bloqueos
+      </button>
+
+
       <button type="button" @click="router.push('/notificaciones')">Ver Notificaciones</button>
     </section>
   </main>

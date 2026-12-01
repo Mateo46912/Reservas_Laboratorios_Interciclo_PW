@@ -1607,6 +1607,321 @@ app.delete("/reservas/eliminar_horarios", verificar_es_administrador, (req, res)
   });
 });
 
+app.get("/reservas/obtener_bloqueos", verificar_es_administrador, (req, res) => {
+  const consulta_bloqueos = db.prepare(`
+    SELECT blo_id, BLOQUEOS.lab_id, lab_nombre,
+           blo_inicio, blo_fin, blo_motivo
+    FROM BLOQUEOS
+    INNER JOIN LABORATORIOS
+    ON BLOQUEOS.lab_id = LABORATORIOS.lab_id
+    ORDER BY blo_inicio
+  `);
+
+  const bloqueos_obtenidos = consulta_bloqueos.all();
+
+  res.json(bloqueos_obtenidos);
+});
+
+app.post("/reservas/crear_bloqueos", verificar_es_administrador, (req, res) => {
+  const id_laboratorio = req.body.lab_id;
+  const inicio_bloqueo = req.body.inicio;
+  const fin_bloqueo = req.body.fin;
+  const motivo_bloqueo = req.body.motivo;
+
+  if (!Number.isInteger(id_laboratorio) ||
+      typeof inicio_bloqueo !== "string" ||
+      typeof fin_bloqueo !== "string" ||
+      typeof motivo_bloqueo !== "string" ||
+      motivo_bloqueo.trim() === "") {
+    return res.status(400).json({
+      mensaje: "Ingrese correctamente los campos obligatorios",
+    });
+  }
+
+  const formato_fecha = /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d:00$/;
+
+  if (!formato_fecha.test(inicio_bloqueo) ||
+      !formato_fecha.test(fin_bloqueo)) {
+    return res.status(400).json({
+      mensaje: "Ingrese fechas y horas válidas",
+    });
+  }
+
+  const fecha_inicio = new Date(inicio_bloqueo.replace(" ", "T") + "Z");
+  const fecha_fin = new Date(fin_bloqueo.replace(" ", "T") + "Z");
+
+  if (isNaN(fecha_inicio.getTime()) ||
+      isNaN(fecha_fin.getTime()) ||
+      fecha_inicio.toISOString().slice(0, 19).replace("T", " ") !== inicio_bloqueo ||
+      fecha_fin.toISOString().slice(0, 19).replace("T", " ") !== fin_bloqueo) {
+    return res.status(400).json({
+      mensaje: "Las fechas ingresadas no son válidas",
+    });
+  }
+
+  if (inicio_bloqueo >= fin_bloqueo) {
+    return res.status(400).json({
+      mensaje: "El inicio debe ser anterior a la finalización del bloqueo",
+    });
+  }
+
+  const fecha_actual = new Date().toLocaleString("sv-SE", {
+    timeZone: "America/Guayaquil",
+  });
+
+  if (inicio_bloqueo < fecha_actual) {
+    return res.status(400).json({
+      mensaje: "No se pueden registrar bloqueos en fechas pasadas",
+    });
+  }
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio);
+
+  if (!laboratorio_encontrado) {
+    return res.status(404).json({
+      mensaje: "El laboratorio no existe",
+    });
+  }
+
+  const consulta_bloqueo = db.prepare(`
+    SELECT blo_id
+    FROM BLOQUEOS
+    WHERE lab_id = ?
+      AND blo_inicio < ?
+      AND blo_fin > ?
+  `);
+
+  const bloqueo_encontrado = consulta_bloqueo.get(
+    id_laboratorio, fin_bloqueo, inicio_bloqueo
+  );
+
+  if (bloqueo_encontrado) {
+    return res.status(409).json({
+      mensaje: "Ya existe un bloqueo dentro de esa franja",
+    });
+  }
+
+  const consulta_reserva = db.prepare(`
+    SELECT res_id
+    FROM RESERVAS
+    WHERE lab_id = ?
+      AND res_estado IN ('Pendiente', 'Aprobada')
+      AND res_inicio < ?
+      AND res_fin > ?
+  `);
+
+  const reserva_encontrada = consulta_reserva.get(
+    id_laboratorio, fin_bloqueo, inicio_bloqueo
+  );
+
+  if (reserva_encontrada) {
+    return res.status(409).json({
+      mensaje: "Existen reservas activas dentro de esa franja",
+    });
+  }
+
+  const consulta_insertar = db.prepare(`
+    INSERT INTO BLOQUEOS
+    (lab_id, blo_inicio, blo_fin, blo_motivo)
+    VALUES (?, ?, ?, ?)
+  `);
+
+  consulta_insertar.run(
+    id_laboratorio,
+    inicio_bloqueo,
+    fin_bloqueo,
+    motivo_bloqueo.trim()
+  );
+
+  res.status(201).json({
+    mensaje: "Bloqueo registrado correctamente",
+  });
+});
+
+app.put("/reservas/actualizar_bloqueos", verificar_es_administrador, (req, res) => {
+  const id_bloqueo = req.body.id;
+  const id_laboratorio = req.body.lab_id;
+  const inicio_bloqueo = req.body.inicio;
+  const fin_bloqueo = req.body.fin;
+  const motivo_bloqueo = req.body.motivo;
+
+  if (!Number.isInteger(id_bloqueo) ||
+      !Number.isInteger(id_laboratorio) ||
+      typeof inicio_bloqueo !== "string" ||
+      typeof fin_bloqueo !== "string" ||
+      typeof motivo_bloqueo !== "string" ||
+      motivo_bloqueo.trim() === "") {
+    return res.status(400).json({
+      mensaje: "Ingrese correctamente los campos obligatorios",
+    });
+  }
+
+  const formato_fecha = /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d:00$/;
+
+  if (!formato_fecha.test(inicio_bloqueo) ||
+      !formato_fecha.test(fin_bloqueo)) {
+    return res.status(400).json({
+      mensaje: "Ingrese fechas y horas válidas",
+    });
+  }
+
+  const fecha_inicio = new Date(inicio_bloqueo.replace(" ", "T") + "Z");
+  const fecha_fin = new Date(fin_bloqueo.replace(" ", "T") + "Z");
+
+  if (isNaN(fecha_inicio.getTime()) ||
+      isNaN(fecha_fin.getTime()) ||
+      fecha_inicio.toISOString().slice(0, 19).replace("T", " ") !== inicio_bloqueo ||
+      fecha_fin.toISOString().slice(0, 19).replace("T", " ") !== fin_bloqueo) {
+    return res.status(400).json({
+      mensaje: "Las fechas ingresadas no son válidas",
+    });
+  }
+
+  if (inicio_bloqueo >= fin_bloqueo) {
+    return res.status(400).json({
+      mensaje: "El inicio debe ser anterior a la finalización del bloqueo",
+    });
+  }
+
+  const consulta_bloqueo = db.prepare(`
+    SELECT *
+    FROM BLOQUEOS
+    WHERE blo_id = ?
+  `);
+
+  const bloqueo_encontrado = consulta_bloqueo.get(id_bloqueo);
+
+  if (!bloqueo_encontrado) {
+    return res.status(404).json({
+      mensaje: "El bloqueo no existe",
+    });
+  }
+
+  const fecha_actual = new Date().toLocaleString("sv-SE", {
+    timeZone: "America/Guayaquil",
+  });
+
+  if (inicio_bloqueo < fecha_actual ||
+      bloqueo_encontrado.blo_inicio <= fecha_actual) {
+    return res.status(400).json({
+      mensaje: "No se pueden modificar bloqueos que ya iniciaron ni usar fechas pasadas",
+    });
+  }
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio);
+
+  if (!laboratorio_encontrado) {
+    return res.status(404).json({
+      mensaje: "El laboratorio no existe",
+    });
+  }
+
+  const consulta_bloqueo_repetido = db.prepare(`
+    SELECT blo_id
+    FROM BLOQUEOS
+    WHERE lab_id = ?
+      AND blo_id != ?
+      AND blo_inicio < ?
+      AND blo_fin > ?
+  `);
+
+  const bloqueo_repetido = consulta_bloqueo_repetido.get(
+    id_laboratorio, id_bloqueo, fin_bloqueo, inicio_bloqueo
+  );
+
+  if (bloqueo_repetido) {
+    return res.status(409).json({
+      mensaje: "Ya existe un bloqueo dentro de esa franja",
+    });
+  }
+
+  const consulta_reserva = db.prepare(`
+    SELECT res_id
+    FROM RESERVAS
+    WHERE lab_id = ?
+      AND res_estado IN ('Pendiente', 'Aprobada')
+      AND res_inicio < ?
+      AND res_fin > ?
+  `);
+
+  const reserva_encontrada = consulta_reserva.get(
+    id_laboratorio, fin_bloqueo, inicio_bloqueo
+  );
+
+  if (reserva_encontrada) {
+    return res.status(409).json({
+      mensaje: "Existen reservas activas dentro de esa franja",
+    });
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE BLOQUEOS
+    SET lab_id = ?, blo_inicio = ?,
+        blo_fin = ?, blo_motivo = ?
+    WHERE blo_id = ?
+  `);
+
+  consulta_actualizar.run(
+    id_laboratorio,
+    inicio_bloqueo,
+    fin_bloqueo,
+    motivo_bloqueo.trim(),
+    id_bloqueo
+  );
+
+  res.json({
+    mensaje: "Bloqueo actualizado correctamente",
+  });
+});
+
+app.delete("/reservas/eliminar_bloqueos", verificar_es_administrador, (req, res) => {
+  const id_bloqueo = req.body.id;
+
+  if (!Number.isInteger(id_bloqueo)) {
+    return res.status(400).json({
+      mensaje: "Seleccione un bloqueo válido",
+    });
+  }
+
+  const consulta_bloqueo = db.prepare(`
+    SELECT blo_id
+    FROM BLOQUEOS
+    WHERE blo_id = ?
+  `);
+
+  const bloqueo_encontrado = consulta_bloqueo.get(id_bloqueo);
+
+  if (!bloqueo_encontrado) {
+    return res.status(404).json({
+      mensaje: "El bloqueo no existe",
+    });
+  }
+
+  const consulta_eliminar = db.prepare(`
+    DELETE FROM BLOQUEOS
+    WHERE blo_id = ?
+  `);
+
+  consulta_eliminar.run(id_bloqueo);
+
+  res.json({
+    mensaje: "Bloqueo eliminado correctamente",
+  });
+});
+
+
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
 });

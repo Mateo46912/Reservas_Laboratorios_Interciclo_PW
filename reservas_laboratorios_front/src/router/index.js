@@ -12,6 +12,7 @@ import Est_ReservasView from '../Views/Est_ReservasView.vue'
 import Est_Historial_ReservasView from '../Views/Est_Historial_ReservasView.vue'
 import Adm_Est_Doc_NotificacionesView from '../Views/Adm_Est_Doc_NotificacionesView.vue'
 import Adm_HorariosView from '../Views/Adm_HorariosView.vue'
+import Adm_BloqueosView from '../Views/Adm_BloqueosView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -68,6 +69,12 @@ const router = createRouter({
     {
       path: '/admin/horarios',
       component: Adm_HorariosView,
+      meta: { rol: 'A' },
+    },
+
+    {
+      path: '/admin/bloqueos',
+      component: Adm_BloqueosView,
       meta: { rol: 'A' },
     },
 
