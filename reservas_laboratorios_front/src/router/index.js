@@ -15,6 +15,7 @@ import Adm_HorariosView from '../Views/Adm_HorariosView.vue'
 import Adm_BloqueosView from '../Views/Adm_BloqueosView.vue'
 import Adm_CalendarioView from '../Views/Adm_CalendarioView.vue'
 import Adm_DisponibilidadView from '../Views/Adm_DisponibilidadView.vue'
+import Doc_ReservasView from '../Views/Doc_ReservasView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -90,6 +91,12 @@ const router = createRouter({
       path: '/admin/disponibilidad',
       component: Adm_DisponibilidadView,
       meta: { rol: 'A' },
+    },
+
+    {
+      path: '/docente/reservas',
+      component: Doc_ReservasView,
+      meta: { rol: 'D' },
     },
 
     {

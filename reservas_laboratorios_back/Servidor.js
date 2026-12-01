@@ -2226,6 +2226,261 @@ app.post("/reservas/consultar_disponibilidad", verificar_es_administrador, (req,
   });
 });
 
+app.get("/reservas/obtener_laboratorios_docente", verificar_sesion_valida, (req, res) => {
+  if (req.session.rol !== "D") {
+    return res.status(403).json({
+      mensaje: "Solo los docentes pueden consultar estos laboratorios",
+    });
+  }
+
+  const consulta_laboratorios = db.prepare(`
+    SELECT lab_id, lab_nombre, lab_ubicacion,
+           lab_capacidad, lab_software, lab_foto
+    FROM LABORATORIOS
+    WHERE lab_estado = 'Disponible'
+    ORDER BY lab_nombre
+  `);
+
+  const laboratorios_obtenidos = consulta_laboratorios.all();
+
+  res.json(laboratorios_obtenidos);
+});
+
+app.post("/reservas/crear_reserva_laboratorio", verificar_sesion_valida, (req, res) => {
+  const id_usuario = req.session.usuarioId;
+  const rol_usuario = req.session.rol;
+
+  const id_laboratorio = req.body.lab_id;
+  const fecha_reserva = req.body.fecha;
+  const hora_inicio = req.body.hora_inicio;
+  const hora_fin = req.body.hora_fin;
+  const asignatura_reserva = req.body.asignatura;
+  const motivo_reserva = req.body.motivo;
+
+  if (rol_usuario !== "D") {
+    return res.status(403).json({
+      mensaje: "Solo los docentes pueden reservar laboratorios completos",
+    });
+  }
+
+  if (
+    !Number.isInteger(id_laboratorio) ||
+    id_laboratorio <= 0 ||
+    typeof fecha_reserva !== "string" ||
+    typeof hora_inicio !== "string" ||
+    typeof hora_fin !== "string" ||
+    typeof asignatura_reserva !== "string" ||
+    typeof motivo_reserva !== "string" ||
+    asignatura_reserva.trim() === "" ||
+    motivo_reserva.trim() === ""
+  ) {
+    return res.status(400).json({
+      mensaje: "Todos los campos de la reserva son obligatorios",
+    });
+  }
+
+  const formato_fecha = /^\d{4}-\d{2}-\d{2}$/;
+  const formato_hora = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+  if (
+    !formato_fecha.test(fecha_reserva) ||
+    !formato_hora.test(hora_inicio) ||
+    !formato_hora.test(hora_fin)
+  ) {
+    return res.status(400).json({
+      mensaje: "Ingrese fechas y horas válidas",
+    });
+  }
+
+  const fecha_comprobacion = new Date(fecha_reserva + "T00:00:00Z");
+
+  if (
+    isNaN(fecha_comprobacion.getTime()) ||
+    fecha_comprobacion.toISOString().slice(0, 10) !== fecha_reserva
+  ) {
+    return res.status(400).json({
+      mensaje: "La fecha seleccionada no es válida",
+    });
+  }
+
+  const fecha_actual = new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/Guayaquil",
+  });
+
+  if (fecha_reserva <= fecha_actual) {
+    return res.status(400).json({
+      mensaje: "Debe realizar la reserva con al menos un día de anticipación",
+    });
+  }
+
+  if (hora_inicio >= hora_fin) {
+    return res.status(400).json({
+      mensaje: "La hora de inicio debe ser menor que la hora de finalización",
+    });
+  }
+
+  const inicio_reserva = fecha_reserva + " " + hora_inicio + ":00";
+  const fin_reserva = fecha_reserva + " " + hora_fin + ":00";
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id, lab_nombre, lab_estado
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio);
+
+  if (!laboratorio_encontrado) {
+    return res.status(404).json({
+      mensaje: "No se encontró el laboratorio seleccionado",
+    });
+  }
+
+  if (laboratorio_encontrado.lab_estado !== "Disponible") {
+    return res.status(409).json({
+      mensaje: "El laboratorio no está disponible",
+    });
+  }
+
+  const dia_semana = fecha_comprobacion.getUTCDay() || 7;
+
+  const consulta_horario = db.prepare(`
+    SELECT hor_id
+    FROM HORARIOS
+    WHERE lab_id = ?
+      AND hor_dia = ?
+      AND time(hor_inicio) <= time(?)
+      AND time(hor_fin) >= time(?)
+  `);
+
+  const horario_encontrado = consulta_horario.get(
+    id_laboratorio,
+    dia_semana,
+    hora_inicio,
+    hora_fin
+  );
+
+  if (!horario_encontrado) {
+    return res.status(409).json({
+      mensaje: "La reserva está fuera del horario permitido del laboratorio",
+    });
+  }
+
+  const consulta_bloqueos = db.prepare(`
+    SELECT blo_id
+    FROM BLOQUEOS
+    WHERE lab_id = ?
+      AND datetime(blo_inicio) < datetime(?)
+      AND datetime(blo_fin) > datetime(?)
+  `);
+
+  const bloqueo_encontrado = consulta_bloqueos.get(
+    id_laboratorio,
+    fin_reserva,
+    inicio_reserva
+  );
+
+  if (bloqueo_encontrado) {
+    return res.status(409).json({
+      mensaje: "El laboratorio está bloqueado durante el horario solicitado",
+    });
+  }
+
+  const consulta_reservas = db.prepare(`
+    SELECT res_id
+    FROM RESERVAS
+    WHERE lab_id = ?
+      AND (
+        (res_tipo = 'L' AND res_estado = 'Aprobada')
+        OR
+        (res_tipo = 'E' AND res_estado IN ('Pendiente', 'Aprobada'))
+      )
+      AND datetime(res_inicio) < datetime(?)
+      AND datetime(res_fin) > datetime(?)
+  `);
+
+  const reserva_encontrada = consulta_reservas.get(
+    id_laboratorio,
+    fin_reserva,
+    inicio_reserva
+  );
+
+  if (reserva_encontrada) {
+    return res.status(409).json({
+      mensaje: "Existen reservas que coinciden con el horario solicitado",
+    });
+  }
+
+  const consulta_reservas_docente = db.prepare(`
+    SELECT res_id
+    FROM RESERVAS
+    WHERE usu_id = ?
+      AND res_estado IN ('Pendiente', 'Aprobada')
+      AND datetime(res_inicio) < datetime(?)
+      AND datetime(res_fin) > datetime(?)
+  `);
+
+  const reserva_docente = consulta_reservas_docente.get(
+    id_usuario,
+    fin_reserva,
+    inicio_reserva
+  );
+
+  if (reserva_docente) {
+    return res.status(409).json({
+      mensaje: "Ya tiene una solicitud o reserva dentro de ese horario",
+    });
+  }
+
+  const registrar_reserva = db.transaction(() => {
+    const consulta_insertar = db.prepare(`
+      INSERT INTO RESERVAS
+      (usu_id, lab_id, equ_id, res_tipo, res_inicio,
+       res_fin, res_asignatura, res_motivo, res_estado)
+      VALUES (?, ?, NULL, 'L', ?, ?, ?, ?, 'Pendiente')
+    `);
+
+    const resultado_insercion = consulta_insertar.run(
+      id_usuario,
+      id_laboratorio,
+      inicio_reserva,
+      fin_reserva,
+      asignatura_reserva.trim(),
+      motivo_reserva.trim()
+    );
+
+    const id_reserva = resultado_insercion.lastInsertRowid;
+
+    const crear_notificacion = db.prepare(`
+      INSERT INTO NOTIFICACIONES
+      (usu_id, res_id, not_mensaje, not_tipo)
+      SELECT usu_id, ?, ?, 'Reserva'
+      FROM USUARIOS
+      WHERE usu_rol = 'A'
+    `);
+
+    crear_notificacion.run(
+      id_reserva,
+      "Nueva solicitud de reserva del laboratorio " +
+        laboratorio_encontrado.lab_nombre +
+        " para la asignatura " +
+        asignatura_reserva.trim()
+    );
+  });
+
+  try {
+    registrar_reserva();
+
+    res.status(201).json({
+      mensaje: "Solicitud registrada correctamente. Pendiente de aprobación",
+    });
+  } catch (error) {
+    res.status(500).json({
+      mensaje: "No se pudo registrar la solicitud de reserva",
+    });
+  }
+});
+
 
 
 

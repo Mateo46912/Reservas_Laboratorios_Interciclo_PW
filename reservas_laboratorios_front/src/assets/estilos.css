@@ -383,3 +383,14 @@ dialog h2 {
   border-radius: 6px;
   font-weight: bold;
 }
+
+.mensaje-correcto {
+  background-color: var(--color-franja-libre);
+  color: var(--texto-franja-libre);
+  border: 1px solid var(--color-borde);
+  border-radius: 7px;
+  padding: 12px 16px;
+  margin: 15px 0;
+  font-weight: bold;
+}
+
