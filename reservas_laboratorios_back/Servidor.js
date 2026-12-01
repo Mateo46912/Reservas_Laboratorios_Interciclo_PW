@@ -876,6 +876,51 @@ app.get("/reservas/obtener_equipos_disponibles", verificar_sesion_valida, (req, 
   res.json(equipos_obtenidos);
 });
 
+function obtener_ocupacion_maxima(id_laboratorio, inicio_reserva, fin_reserva) {
+  const consulta_capacidad = db.prepare(`
+    SELECT res_inicio, res_fin
+    FROM RESERVAS
+    WHERE lab_id = ?
+      AND res_tipo = 'E'
+      AND res_estado IN ('Pendiente', 'Aprobada')
+      AND datetime(res_inicio) < datetime(?)
+      AND datetime(res_fin) > datetime(?)
+  `);
+
+  const reservas_obtenidas = consulta_capacidad.all(
+    id_laboratorio, fin_reserva, inicio_reserva
+  );
+
+  const momentos = [inicio_reserva.slice(0, 16)];
+
+  for (const reserva of reservas_obtenidas) {
+    const inicio = reserva.res_inicio.slice(0, 16);
+
+    if (inicio > inicio_reserva.slice(0, 16)) {
+      momentos.push(inicio);
+    }
+  }
+
+  let ocupacion_maxima = 0;
+
+  for (const momento of momentos) {
+    let cantidad_ocupados = 0;
+
+    for (const reserva of reservas_obtenidas) {
+      if (reserva.res_inicio.slice(0, 16) <= momento &&
+        reserva.res_fin.slice(0, 16) > momento) {
+        cantidad_ocupados++;
+      }
+    }
+
+    if (cantidad_ocupados > ocupacion_maxima) {
+      ocupacion_maxima = cantidad_ocupados;
+    }
+  }
+
+  return ocupacion_maxima;
+}
+
 app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) => {
   const id_usuario = req.session.usuarioId;
   const rol_usuario = req.session.rol;
@@ -909,6 +954,26 @@ app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) =
   if (typeof fecha_reserva !== "string" || typeof hora_inicio !== "string" || typeof hora_fin !== "string") {
     return res.status(400).json({
       mensaje: "Los datos de fecha y hora no son válidos",
+    });
+  }
+
+  const formato_fecha = /^\d{4}-\d{2}-\d{2}$/;
+  const formato_hora = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+  if (!formato_fecha.test(fecha_reserva) ||
+    !formato_hora.test(hora_inicio) ||
+    !formato_hora.test(hora_fin)) {
+    return res.status(400).json({
+      mensaje: "Ingrese fechas y horas válidas",
+    });
+  }
+
+  const fecha_validada = new Date(fecha_reserva + "T00:00:00Z");
+
+  if (isNaN(fecha_validada.getTime()) ||
+    fecha_validada.toISOString().slice(0, 10) !== fecha_reserva) {
+    return res.status(400).json({
+      mensaje: "La fecha seleccionada no es válida",
     });
   }
 
@@ -961,8 +1026,8 @@ app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) =
   FROM HORARIOS
   WHERE lab_id = ?
     AND hor_dia = ?
-    AND hor_inicio <= ?
-    AND hor_fin >= ?
+    AND time(hor_inicio) <= time(?)
+    AND time(hor_fin) >= time(?)
   `);
 
   const horario_encontrado = consulta_horario.get(equipo_encontrado.lab_id, dia_semana, hora_inicio + ":00", hora_fin + ":00");
@@ -1399,7 +1464,7 @@ app.post("/reservas/crear_horarios", verificar_es_administrador, (req, res) => {
   const hora_fin = req.body.fin;
 
   if (!Number.isInteger(id_laboratorio) || !Number.isInteger(dia_horario) ||
-      typeof hora_inicio !== "string" || typeof hora_fin !== "string") {
+    typeof hora_inicio !== "string" || typeof hora_fin !== "string") {
     return res.status(400).json({
       mensaje: "Ingrese correctamente los campos obligatorios",
     });
@@ -1482,8 +1547,8 @@ app.put("/reservas/actualizar_horarios", verificar_es_administrador, (req, res) 
   const hora_fin = req.body.fin;
 
   if (!Number.isInteger(id_horario) || !Number.isInteger(id_laboratorio) ||
-      !Number.isInteger(dia_horario) || typeof hora_inicio !== "string" ||
-      typeof hora_fin !== "string") {
+    !Number.isInteger(dia_horario) || typeof hora_inicio !== "string" ||
+    typeof hora_fin !== "string") {
     return res.status(400).json({
       mensaje: "Ingrese correctamente los campos obligatorios",
     });
@@ -1629,10 +1694,10 @@ app.post("/reservas/crear_bloqueos", verificar_es_administrador, (req, res) => {
   const motivo_bloqueo = req.body.motivo;
 
   if (!Number.isInteger(id_laboratorio) ||
-      typeof inicio_bloqueo !== "string" ||
-      typeof fin_bloqueo !== "string" ||
-      typeof motivo_bloqueo !== "string" ||
-      motivo_bloqueo.trim() === "") {
+    typeof inicio_bloqueo !== "string" ||
+    typeof fin_bloqueo !== "string" ||
+    typeof motivo_bloqueo !== "string" ||
+    motivo_bloqueo.trim() === "") {
     return res.status(400).json({
       mensaje: "Ingrese correctamente los campos obligatorios",
     });
@@ -1641,7 +1706,7 @@ app.post("/reservas/crear_bloqueos", verificar_es_administrador, (req, res) => {
   const formato_fecha = /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d:00$/;
 
   if (!formato_fecha.test(inicio_bloqueo) ||
-      !formato_fecha.test(fin_bloqueo)) {
+    !formato_fecha.test(fin_bloqueo)) {
     return res.status(400).json({
       mensaje: "Ingrese fechas y horas válidas",
     });
@@ -1651,9 +1716,9 @@ app.post("/reservas/crear_bloqueos", verificar_es_administrador, (req, res) => {
   const fecha_fin = new Date(fin_bloqueo.replace(" ", "T") + "Z");
 
   if (isNaN(fecha_inicio.getTime()) ||
-      isNaN(fecha_fin.getTime()) ||
-      fecha_inicio.toISOString().slice(0, 19).replace("T", " ") !== inicio_bloqueo ||
-      fecha_fin.toISOString().slice(0, 19).replace("T", " ") !== fin_bloqueo) {
+    isNaN(fecha_fin.getTime()) ||
+    fecha_inicio.toISOString().slice(0, 19).replace("T", " ") !== inicio_bloqueo ||
+    fecha_fin.toISOString().slice(0, 19).replace("T", " ") !== fin_bloqueo) {
     return res.status(400).json({
       mensaje: "Las fechas ingresadas no son válidas",
     });
@@ -1752,11 +1817,11 @@ app.put("/reservas/actualizar_bloqueos", verificar_es_administrador, (req, res) 
   const motivo_bloqueo = req.body.motivo;
 
   if (!Number.isInteger(id_bloqueo) ||
-      !Number.isInteger(id_laboratorio) ||
-      typeof inicio_bloqueo !== "string" ||
-      typeof fin_bloqueo !== "string" ||
-      typeof motivo_bloqueo !== "string" ||
-      motivo_bloqueo.trim() === "") {
+    !Number.isInteger(id_laboratorio) ||
+    typeof inicio_bloqueo !== "string" ||
+    typeof fin_bloqueo !== "string" ||
+    typeof motivo_bloqueo !== "string" ||
+    motivo_bloqueo.trim() === "") {
     return res.status(400).json({
       mensaje: "Ingrese correctamente los campos obligatorios",
     });
@@ -1765,7 +1830,7 @@ app.put("/reservas/actualizar_bloqueos", verificar_es_administrador, (req, res) 
   const formato_fecha = /^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d:00$/;
 
   if (!formato_fecha.test(inicio_bloqueo) ||
-      !formato_fecha.test(fin_bloqueo)) {
+    !formato_fecha.test(fin_bloqueo)) {
     return res.status(400).json({
       mensaje: "Ingrese fechas y horas válidas",
     });
@@ -1775,9 +1840,9 @@ app.put("/reservas/actualizar_bloqueos", verificar_es_administrador, (req, res) 
   const fecha_fin = new Date(fin_bloqueo.replace(" ", "T") + "Z");
 
   if (isNaN(fecha_inicio.getTime()) ||
-      isNaN(fecha_fin.getTime()) ||
-      fecha_inicio.toISOString().slice(0, 19).replace("T", " ") !== inicio_bloqueo ||
-      fecha_fin.toISOString().slice(0, 19).replace("T", " ") !== fin_bloqueo) {
+    isNaN(fecha_fin.getTime()) ||
+    fecha_inicio.toISOString().slice(0, 19).replace("T", " ") !== inicio_bloqueo ||
+    fecha_fin.toISOString().slice(0, 19).replace("T", " ") !== fin_bloqueo) {
     return res.status(400).json({
       mensaje: "Las fechas ingresadas no son válidas",
     });
@@ -1808,7 +1873,7 @@ app.put("/reservas/actualizar_bloqueos", verificar_es_administrador, (req, res) 
   });
 
   if (inicio_bloqueo < fecha_actual ||
-      bloqueo_encontrado.blo_inicio <= fecha_actual) {
+    bloqueo_encontrado.blo_inicio <= fecha_actual) {
     return res.status(400).json({
       mensaje: "No se pueden modificar bloqueos que ya iniciaron ni usar fechas pasadas",
     });
@@ -1926,8 +1991,8 @@ app.get("/reservas/obtener_calendario_semanal", verificar_es_administrador, (req
   const inicio_semana = req.query.inicio;
 
   if (!Number.isInteger(id_laboratorio) ||
-      typeof inicio_semana !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(inicio_semana)) {
+    typeof inicio_semana !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(inicio_semana)) {
     return res.status(400).json({
       mensaje: "Seleccione correctamente el laboratorio y la semana",
     });
@@ -1936,8 +2001,8 @@ app.get("/reservas/obtener_calendario_semanal", verificar_es_administrador, (req
   const fecha_inicio = new Date(inicio_semana + "T00:00:00Z");
 
   if (isNaN(fecha_inicio.getTime()) ||
-      fecha_inicio.toISOString().slice(0, 10) !== inicio_semana ||
-      fecha_inicio.getUTCDay() !== 1) {
+    fecha_inicio.toISOString().slice(0, 10) !== inicio_semana ||
+    fecha_inicio.getUTCDay() !== 1) {
     return res.status(400).json({
       mensaje: "La semana debe comenzar en un lunes válido",
     });
@@ -2013,9 +2078,9 @@ app.post("/reservas/consultar_disponibilidad", verificar_es_administrador, (req,
   const hora_fin = req.body.fin;
 
   if (!Number.isInteger(id_laboratorio) ||
-      typeof fecha !== "string" ||
-      typeof hora_inicio !== "string" ||
-      typeof hora_fin !== "string") {
+    typeof fecha !== "string" ||
+    typeof hora_inicio !== "string" ||
+    typeof hora_fin !== "string") {
     return res.status(400).json({
       mensaje: "Ingrese correctamente todos los campos",
     });
@@ -2025,8 +2090,8 @@ app.post("/reservas/consultar_disponibilidad", verificar_es_administrador, (req,
   const formato_hora = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
   if (!formato_fecha.test(fecha) ||
-      !formato_hora.test(hora_inicio) ||
-      !formato_hora.test(hora_fin)) {
+    !formato_hora.test(hora_inicio) ||
+    !formato_hora.test(hora_fin)) {
     return res.status(400).json({
       mensaje: "Ingrese fechas y horas válidas",
     });
@@ -2035,7 +2100,7 @@ app.post("/reservas/consultar_disponibilidad", verificar_es_administrador, (req,
   const fecha_seleccionada = new Date(fecha + "T00:00:00Z");
 
   if (isNaN(fecha_seleccionada.getTime()) ||
-      fecha_seleccionada.toISOString().slice(0, 10) !== fecha) {
+    fecha_seleccionada.toISOString().slice(0, 10) !== fecha) {
     return res.status(400).json({
       mensaje: "La fecha seleccionada no es válida",
     });
@@ -2462,9 +2527,9 @@ app.post("/reservas/crear_reserva_laboratorio", verificar_sesion_valida, (req, r
     crear_notificacion.run(
       id_reserva,
       "Nueva solicitud de reserva del laboratorio " +
-        laboratorio_encontrado.lab_nombre +
-        " para la asignatura " +
-        asignatura_reserva.trim()
+      laboratorio_encontrado.lab_nombre +
+      " para la asignatura " +
+      asignatura_reserva.trim()
     );
   });
 
@@ -2509,8 +2574,8 @@ app.put("/reservas/aprobar_reserva_laboratorio", verificar_es_administrador, (re
   const mensaje_administrador = req.body.mensaje;
 
   if (!Number.isInteger(id_reserva) ||
-      typeof mensaje_administrador !== "string" ||
-      mensaje_administrador.trim() === "") {
+    typeof mensaje_administrador !== "string" ||
+    mensaje_administrador.trim() === "") {
     return res.status(400).json({
       mensaje: "Seleccione una reserva e ingrese un mensaje",
     });
@@ -2662,9 +2727,9 @@ app.put("/reservas/aprobar_reserva_laboratorio", verificar_es_administrador, (re
       reserva_encontrada.usu_id,
       id_reserva,
       "Su reserva del laboratorio " +
-        reserva_encontrada.lab_nombre +
-        " fue aprobada. Mensaje del administrador: " +
-        mensaje_administrador.trim()
+      reserva_encontrada.lab_nombre +
+      " fue aprobada. Mensaje del administrador: " +
+      mensaje_administrador.trim()
     );
 
     return true;
@@ -2692,8 +2757,8 @@ app.put("/reservas/rechazar_reserva_laboratorio", verificar_es_administrador, (r
   const mensaje_administrador = req.body.mensaje;
 
   if (!Number.isInteger(id_reserva) ||
-      typeof mensaje_administrador !== "string" ||
-      mensaje_administrador.trim() === "") {
+    typeof mensaje_administrador !== "string" ||
+    mensaje_administrador.trim() === "") {
     return res.status(400).json({
       mensaje: "Seleccione una reserva e ingrese el motivo del rechazo",
     });
@@ -2754,9 +2819,9 @@ app.put("/reservas/rechazar_reserva_laboratorio", verificar_es_administrador, (r
       reserva_encontrada.usu_id,
       id_reserva,
       "Su reserva del laboratorio " +
-        reserva_encontrada.lab_nombre +
-        " fue rechazada. Motivo: " +
-        mensaje_administrador.trim()
+      reserva_encontrada.lab_nombre +
+      " fue rechazada. Motivo: " +
+      mensaje_administrador.trim()
     );
 
     return true;
@@ -2779,7 +2844,173 @@ app.put("/reservas/rechazar_reserva_laboratorio", verificar_es_administrador, (r
   }
 });
 
+app.get("/reservas/obtener_mis_reservas_docente", verificar_sesion_valida, (req, res) => {
+  const id_usuario = req.session.usuarioId;
 
+  if (req.session.rol !== "D") {
+    return res.status(403).json({
+      mensaje: "Solo los docentes pueden consultar estas reservas",
+    });
+  }
+
+  finalizar_reservas();
+
+  const consulta_reservas = db.prepare(`
+    SELECT RESERVAS.res_id, lab_nombre,
+           res_inicio, res_fin, res_asignatura,
+           res_motivo, res_estado, res_mensaje
+    FROM RESERVAS
+    INNER JOIN LABORATORIOS
+    ON RESERVAS.lab_id = LABORATORIOS.lab_id
+    WHERE usu_id = ?
+      AND res_tipo = 'L'
+    ORDER BY res_inicio DESC
+  `);
+
+  const reservas_obtenidas = consulta_reservas.all(id_usuario);
+
+  res.json(reservas_obtenidas);
+});
+
+app.put("/reservas/cancelar_reserva_docente", verificar_sesion_valida, (req, res) => {
+  const id_reserva = req.body.id;
+  const id_usuario = req.session.usuarioId;
+
+  if (req.session.rol !== "D") {
+    return res.status(403).json({
+      mensaje: "Solo los docentes pueden cancelar estas reservas",
+    });
+  }
+
+  if (!Number.isInteger(id_reserva) || id_reserva <= 0) {
+    return res.status(400).json({
+      mensaje: "El ID de la reserva no es válido",
+    });
+  }
+
+  const consulta_reserva = db.prepare(`
+    SELECT res_id, res_inicio, res_estado, lab_nombre
+    FROM RESERVAS
+    INNER JOIN LABORATORIOS
+    ON RESERVAS.lab_id = LABORATORIOS.lab_id
+    WHERE res_id = ?
+      AND usu_id = ?
+      AND res_tipo = 'L'
+  `);
+
+  const reserva_encontrada = consulta_reserva.get(
+    id_reserva,
+    id_usuario
+  );
+
+  if (!reserva_encontrada) {
+    return res.status(404).json({
+      mensaje: "No se encontró una reserva a su nombre",
+    });
+  }
+
+  if (reserva_encontrada.res_estado !== "Pendiente" &&
+      reserva_encontrada.res_estado !== "Aprobada") {
+    return res.status(409).json({
+      mensaje: "Esta reserva no se puede cancelar",
+    });
+  }
+
+  const fecha_actual = new Date().toLocaleString("sv-SE", {
+    timeZone: "America/Guayaquil",
+  });
+
+  if (reserva_encontrada.res_inicio.slice(0, 16) <= fecha_actual.slice(0, 16)) {
+    return res.status(409).json({
+      mensaje: "No se puede cancelar una reserva que ya comenzó",
+    });
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE RESERVAS
+    SET res_estado = 'Cancelada'
+    WHERE res_id = ?
+      AND usu_id = ?
+      AND res_tipo = 'L'
+      AND res_estado IN ('Pendiente', 'Aprobada')
+      AND datetime(res_inicio) > datetime(?)
+  `);
+
+  const crear_notificacion = db.prepare(`
+    INSERT INTO NOTIFICACIONES
+    (usu_id, res_id, not_mensaje, not_tipo)
+    VALUES (?, ?, ?, 'Reserva')
+  `);
+
+  const notificar_administradores = db.prepare(`
+    INSERT INTO NOTIFICACIONES
+    (usu_id, res_id, not_mensaje, not_tipo)
+    SELECT usu_id, ?, ?, 'Reserva'
+    FROM USUARIOS
+    WHERE usu_rol = 'A'
+  `);
+
+  const cancelar_reserva = db.transaction(() => {
+    const resultado = consulta_actualizar.run(
+      id_reserva,
+      id_usuario,
+      fecha_actual
+    );
+
+    if (resultado.changes === 0) {
+      return false;
+    }
+
+    crear_notificacion.run(
+      id_usuario,
+      id_reserva,
+      "Su reserva fue cancelada correctamente"
+    );
+
+    notificar_administradores.run(
+      id_reserva,
+      "El docente canceló una reserva del laboratorio " +
+        reserva_encontrada.lab_nombre
+    );
+
+    return true;
+  });
+
+  try {
+    if (!cancelar_reserva()) {
+      return res.status(409).json({
+        mensaje: "La reserva ya no se puede cancelar",
+      });
+    }
+
+    res.json({
+      mensaje: "Reserva cancelada correctamente",
+    });
+  } catch (error) {
+    res.status(500).json({
+      mensaje: "No se pudo cancelar la reserva",
+    });
+  }
+});
+
+function finalizar_reservas() {
+  const fecha_actual = new Date().toLocaleString("sv-SE", {
+    timeZone: "America/Guayaquil",
+  });
+
+  const consulta_finalizar = db.prepare(`
+    UPDATE RESERVAS
+    SET res_estado = 'Finalizada'
+    WHERE res_estado = 'Aprobada'
+      AND datetime(res_fin) <= datetime(?)
+  `);
+
+  consulta_finalizar.run(fecha_actual);
+}
+
+finalizar_reservas();
+
+setInterval(finalizar_reservas, 60000);
 
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);

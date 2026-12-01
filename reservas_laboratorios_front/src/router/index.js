@@ -17,6 +17,7 @@ import Adm_CalendarioView from '../Views/Adm_CalendarioView.vue'
 import Adm_DisponibilidadView from '../Views/Adm_DisponibilidadView.vue'
 import Doc_ReservasView from '../Views/Doc_ReservasView.vue'
 import Adm_SolicitudesView from '../Views/Adm_SolicitudesView.vue'
+import Doc_Historial_ReservasView from '../Views/Doc_Historial_ReservasView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -104,6 +105,12 @@ const router = createRouter({
       path: '/admin/solicitudes',
       component: Adm_SolicitudesView,
       meta: { rol: 'A' },
+    },
+
+    {
+      path: '/docente/historial',
+      component: Doc_Historial_ReservasView,
+      meta: { rol: 'D' },
     },
 
     {
