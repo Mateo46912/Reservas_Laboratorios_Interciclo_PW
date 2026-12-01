@@ -1,4 +1,3 @@
-
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -242,7 +241,7 @@ async function eliminar_horario() {
 
       <button type="button" @click="abrir_formulario_crear">
         Registrar horario
-     </button>
+      </button>
       <table>
         <thead>
           <tr>
@@ -275,125 +274,95 @@ async function eliminar_horario() {
     </section>
 
     <dialog id="dialog_crear_horario" aria-labelledby="titulo_crear_horario">
-  <h2 id="titulo_crear_horario">Registrar horario</h2>
+      <h2 id="titulo_crear_horario">Registrar horario</h2>
 
-  <p v-if="mensaje_error_crear" class="mensaje-error">
-    {{ mensaje_error_crear }}
-  </p>
+      <p v-if="mensaje_error_crear" class="mensaje-error">
+        {{ mensaje_error_crear }}
+      </p>
 
-  <form @submit.prevent="crear_horario">
-    <label for="laboratorio_horario">Laboratorio</label>
+      <form @submit.prevent="crear_horario">
+        <label for="laboratorio_horario">Laboratorio</label>
 
-    <select id="laboratorio_horario" v-model="laboratorio_horario" required>
-      <option value="" disabled>Seleccione un laboratorio</option>
+        <select id="laboratorio_horario" v-model="laboratorio_horario" required>
+          <option value="" disabled>Seleccione un laboratorio</option>
 
-      <option
-        v-for="laboratorio in laboratorios_obtenidos"
-        :key="laboratorio.lab_id"
-        :value="laboratorio.lab_id"
-      >
-        {{ laboratorio.lab_nombre }}
-      </option>
-    </select>
+          <option v-for="laboratorio in laboratorios_obtenidos" :key="laboratorio.lab_id" :value="laboratorio.lab_id">
+            {{ laboratorio.lab_nombre }}
+          </option>
+        </select>
 
-    <label for="dia_horario">Día de la semana</label>
+        <label for="dia_horario">Día de la semana</label>
 
-    <select id="dia_horario" v-model="dia_horario" required>
-      <option value="" disabled>Seleccione un día</option>
+        <select id="dia_horario" v-model="dia_horario" required>
+          <option value="" disabled>Seleccione un día</option>
 
-      <option
-        v-for="(dia, indice) in dias_semana"
-        :key="indice"
-        :value="indice + 1"
-      >
-        {{ dia }}
-      </option>
-    </select>
+          <option v-for="(dia, indice) in dias_semana" :key="indice" :value="indice + 1">
+            {{ dia }}
+          </option>
+        </select>
 
-    <label for="hora_inicio">Hora de inicio</label>
-    <input id="hora_inicio" type="time" v-model="hora_inicio" required />
+        <label for="hora_inicio">Hora de inicio</label>
+        <input id="hora_inicio" type="time" v-model="hora_inicio" required />
 
-    <label for="hora_fin">Hora de finalización</label>
-    <input id="hora_fin" type="time" v-model="hora_fin" required />
+        <label for="hora_fin">Hora de finalización</label>
+        <input id="hora_fin" type="time" v-model="hora_fin" required />
 
-    <button type="button" @click="cerrar_formulario_crear">Cancelar</button>
-    <button type="submit">Registrar</button>
-  </form>
-</dialog>
+        <button type="button" @click="cerrar_formulario_crear">Cancelar</button>
+        <button type="submit">Registrar</button>
+      </form>
+    </dialog>
 
-<dialog id="dialog_actualizar_horario" aria-labelledby="titulo_actualizar_horario">
-  <h2 id="titulo_actualizar_horario">Actualizar horario</h2>
+    <dialog id="dialog_actualizar_horario" aria-labelledby="titulo_actualizar_horario">
+      <h2 id="titulo_actualizar_horario">Actualizar horario</h2>
 
-  <p v-if="mensaje_error_actualizar" class="mensaje-error">
-    {{ mensaje_error_actualizar }}
-  </p>
+      <p v-if="mensaje_error_actualizar" class="mensaje-error">
+        {{ mensaje_error_actualizar }}
+      </p>
 
-  <form @submit.prevent="actualizar_horario">
-    <label for="laboratorio_horario_actualizar">Laboratorio</label>
+      <form @submit.prevent="actualizar_horario">
+        <label for="laboratorio_horario_actualizar">Laboratorio</label>
 
-    <select
-      id="laboratorio_horario_actualizar"
-      v-model="laboratorio_horario_actualizar"
-      required
-    >
-      <option
-        v-for="laboratorio in laboratorios_obtenidos"
-        :key="laboratorio.lab_id"
-        :value="laboratorio.lab_id"
-      >
-        {{ laboratorio.lab_nombre }}
-      </option>
-    </select>
+        <select id="laboratorio_horario_actualizar" v-model="laboratorio_horario_actualizar" required>
+          <option v-for="laboratorio in laboratorios_obtenidos" :key="laboratorio.lab_id" :value="laboratorio.lab_id">
+            {{ laboratorio.lab_nombre }}
+          </option>
+        </select>
 
-    <label for="dia_horario_actualizar">Día de la semana</label>
+        <label for="dia_horario_actualizar">Día de la semana</label>
 
-    <select id="dia_horario_actualizar" v-model="dia_horario_actualizar" required>
-      <option
-        v-for="(dia, indice) in dias_semana"
-        :key="indice"
-        :value="indice + 1"
-      >
-        {{ dia }}
-      </option>
-    </select>
+        <select id="dia_horario_actualizar" v-model="dia_horario_actualizar" required>
+          <option v-for="(dia, indice) in dias_semana" :key="indice" :value="indice + 1">
+            {{ dia }}
+          </option>
+        </select>
 
-    <label for="hora_inicio_actualizar">Hora de inicio</label>
+        <label for="hora_inicio_actualizar">Hora de inicio</label>
 
-    <input
-      id="hora_inicio_actualizar"
-      type="time"
-      v-model="hora_inicio_actualizar"
-      required
-    />
+        <input id="hora_inicio_actualizar" type="time" v-model="hora_inicio_actualizar" required />
 
-    <label for="hora_fin_actualizar">Hora de finalización</label>
+        <label for="hora_fin_actualizar">Hora de finalización</label>
 
-    <input
-      id="hora_fin_actualizar"
-      type="time"
-      v-model="hora_fin_actualizar"
-      required
-    />
+        <input id="hora_fin_actualizar" type="time" v-model="hora_fin_actualizar" required />
 
-    <button type="button" @click="cerrar_formulario_actualizar">Cancelar</button>
-    <button type="submit">Actualizar</button>
-  </form>
-</dialog>
+        <button type="button" @click="cerrar_formulario_actualizar">Cancelar</button>
+        <button type="submit">Actualizar</button>
+      </form>
+    </dialog>
 
-<dialog id="dialog_eliminar_horario" aria-labelledby="titulo_eliminar_horario">
-  <h2 id="titulo_eliminar_horario">Eliminar horario</h2>
+    <dialog id="dialog_eliminar_horario" aria-labelledby="titulo_eliminar_horario">
+      <h2 id="titulo_eliminar_horario">Eliminar horario</h2>
 
-  <p v-if="mensaje_error_eliminar" class="mensaje-error">
-    {{ mensaje_error_eliminar }}
-  </p>
+      <p v-if="mensaje_error_eliminar" class="mensaje-error">
+        {{ mensaje_error_eliminar }}
+      </p>
 
-  <p>¿Está seguro de que desea eliminar este horario?</p>
+      <p>¿Está seguro de que desea eliminar este horario?</p>
 
-  <form @submit.prevent="eliminar_horario">
-    <button type="button" @click="cerrar_formulario_eliminar">Cancelar</button>
-    <button type="submit" class="boton-eliminar">Eliminar</button>
-  </form>
-</dialog>
+      <form @submit.prevent="eliminar_horario">
+        <button type="button" @click="cerrar_formulario_eliminar">Cancelar</button>
+        <button type="submit" class="boton-eliminar">Eliminar</button>
+      </form>
+    </dialog>
 
   </main>
 </template>

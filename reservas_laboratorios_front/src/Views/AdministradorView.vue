@@ -53,6 +53,9 @@ async function cerrar_sesion() {
         Gestionar bloqueos
       </button>
 
+      <button type="button" @click="router.push('/admin/calendario')">
+        Ver calendario semanal
+      </button>
 
       <button type="button" @click="router.push('/notificaciones')">Ver Notificaciones</button>
     </section>

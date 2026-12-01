@@ -10,6 +10,18 @@
   --color-borde: #b8cddd;
   --color-eliminar: #bb4048;
   --color-eliminar-hover: #922e36;
+  --color-franja-libre: #dff0df;
+  --texto-franja-libre: #285b28;
+  --color-franja-reservada: #dcecf6;
+  --texto-franja-reservada: #183f5d;
+  --color-franja-parcial: #e4dff5;
+  --texto-franja-parcial: #514080;
+  --color-franja-bloqueada: #fde8e8;
+  --texto-franja-bloqueada: #a32129;
+  --color-franja-pendiente: #fff0cc;
+  --texto-franja-pendiente: #805b10;
+  --color-franja-cerrada: #e5e7eb;
+  --texto-franja-cerrada: #59636e;
 }
 
 * {
@@ -40,7 +52,8 @@ main {
   min-width: 0;
 }
 
-h1, h2 {
+h1,
+h2 {
   margin-top: 0;
 }
 
@@ -48,7 +61,9 @@ h2 {
   color: var(--color-titulo);
 }
 
-header, #app > h1, main > h1 {
+header,
+#app>h1,
+main>h1 {
   background-color: var(--color-titulo);
   color: var(--color-blanco);
   padding: 22px;
@@ -67,7 +82,7 @@ header h1 {
   margin: 0;
 }
 
-#app > h1 {
+#app>h1 {
   grid-column: 1 / -1;
 }
 
@@ -85,11 +100,14 @@ section {
   overflow-x: auto;
 }
 
-section > h2, section > p, section > table {
+section>h2,
+section>p,
+section>table {
   grid-column: 1 / -1;
 }
 
-section > button, #app > button {
+section>button,
+#app>button {
   width: 100%;
   padding: 15px;
 }
@@ -114,16 +132,18 @@ button:disabled {
   cursor: default;
 }
 
-header button, main > button {
+header button,
+main>button {
   background-color: var(--color-boton-claro);
   color: var(--color-titulo);
 }
 
-header button:hover, main > button:hover {
+header button:hover,
+main>button:hover {
   background-color: #c4ddeb;
 }
 
-main > button {
+main>button {
   margin-bottom: 10px;
 }
 
@@ -141,7 +161,8 @@ table {
   border-collapse: collapse;
 }
 
-th, td {
+th,
+td {
   padding: 10px;
   border: 1px solid var(--color-borde);
   text-align: left;
@@ -166,7 +187,10 @@ form {
   gap: 10px;
 }
 
-form label, form input, form select, form textarea {
+form label,
+form input,
+form select,
+form textarea {
   grid-column: 1 / -1;
 }
 
@@ -174,7 +198,9 @@ label {
   font-weight: bold;
 }
 
-input, select, textarea {
+input,
+select,
+textarea {
   width: 100%;
   padding: 10px;
   border: 1px solid var(--color-borde);
@@ -204,17 +230,17 @@ dialog h2 {
   color: var(--color-titulo);
 }
 
-#dialog_reservar_equipo > button {
+#dialog_reservar_equipo>button {
   display: block;
   width: 100%;
   margin-top: 15px;
 }
 
-#dialog_reservar_equipo > div {
+#dialog_reservar_equipo>div {
   margin-top: 15px;
 }
 
-#app > form {
+#app>form {
   grid-column: 1 / -1;
   width: 100%;
   max-width: 450px;
@@ -260,7 +286,7 @@ dialog h2 {
     overflow-x: auto;
   }
 
-  section > button {
+  section>button {
     margin-bottom: 10px;
   }
 
@@ -276,4 +302,72 @@ dialog h2 {
   h1 {
     font-size: 26px;
   }
+}
+.tabla-calendario {
+  min-width: 1000px;
+  table-layout: fixed;
+}
+
+.tabla-calendario th {
+  text-align: center;
+}
+
+.tabla-calendario td {
+  vertical-align: top;
+  padding: 6px;
+}
+
+.franja-calendario {
+  padding: 10px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-borde);
+  overflow-wrap: break-word;
+}
+
+.franja-calendario p {
+  margin: 5px 0;
+}
+
+.leyenda-calendario {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.leyenda-calendario span {
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.franja-libre {
+  background-color: var(--color-franja-libre);
+  color: var(--texto-franja-libre);
+}
+
+.franja-reservada {
+  background-color: var(--color-franja-reservada);
+  color: var(--texto-franja-reservada);
+}
+
+.franja-parcial {
+  background-color: var(--color-franja-parcial);
+  color: var(--texto-franja-parcial);
+}
+
+.franja-bloqueada {
+  background-color: var(--color-franja-bloqueada);
+  color: var(--texto-franja-bloqueada);
+}
+
+.franja-pendiente {
+  background-color: var(--color-franja-pendiente);
+  color: var(--texto-franja-pendiente);
+}
+
+.franja-cerrada {
+  background-color: var(--color-franja-cerrada);
+  color: var(--texto-franja-cerrada);
 }

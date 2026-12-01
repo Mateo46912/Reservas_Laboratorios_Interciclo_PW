@@ -1921,6 +1921,91 @@ app.delete("/reservas/eliminar_bloqueos", verificar_es_administrador, (req, res)
   });
 });
 
+app.get("/reservas/obtener_calendario_semanal", verificar_es_administrador, (req, res) => {
+  const id_laboratorio = Number(req.query.lab_id);
+  const inicio_semana = req.query.inicio;
+
+  if (!Number.isInteger(id_laboratorio) ||
+      typeof inicio_semana !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(inicio_semana)) {
+    return res.status(400).json({
+      mensaje: "Seleccione correctamente el laboratorio y la semana",
+    });
+  }
+
+  const fecha_inicio = new Date(inicio_semana + "T00:00:00Z");
+
+  if (isNaN(fecha_inicio.getTime()) ||
+      fecha_inicio.toISOString().slice(0, 10) !== inicio_semana ||
+      fecha_inicio.getUTCDay() !== 1) {
+    return res.status(400).json({
+      mensaje: "La semana debe comenzar en un lunes válido",
+    });
+  }
+
+  const fecha_fin = new Date(fecha_inicio);
+  fecha_fin.setUTCDate(fecha_fin.getUTCDate() + 7);
+
+  const fin_semana = fecha_fin.toISOString().slice(0, 10);
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id, lab_nombre, lab_estado
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio);
+
+  if (!laboratorio_encontrado) {
+    return res.status(404).json({
+      mensaje: "El laboratorio no existe",
+    });
+  }
+
+  const consulta_horarios = db.prepare(`
+    SELECT hor_dia, hor_inicio, hor_fin
+    FROM HORARIOS
+    WHERE lab_id = ?
+    ORDER BY hor_dia, hor_inicio
+  `);
+
+  const horarios_obtenidos = consulta_horarios.all(id_laboratorio);
+
+  const consulta_bloqueos = db.prepare(`
+    SELECT blo_id, blo_inicio, blo_fin, blo_motivo
+    FROM BLOQUEOS
+    WHERE lab_id = ?
+      AND datetime(blo_inicio) < datetime(?)
+      AND datetime(blo_fin) > datetime(?)
+    ORDER BY blo_inicio
+  `);
+
+  const bloqueos_obtenidos = consulta_bloqueos.all(
+    id_laboratorio, fin_semana, inicio_semana
+  );
+
+  const consulta_reservas = db.prepare(`
+    SELECT res_id, res_tipo, res_inicio, res_fin, res_estado
+    FROM RESERVAS
+    WHERE lab_id = ?
+      AND res_estado IN ('Pendiente', 'Aprobada', 'Finalizada')
+      AND datetime(res_inicio) < datetime(?)
+      AND datetime(res_fin) > datetime(?)
+    ORDER BY res_inicio
+  `);
+
+  const reservas_obtenidas = consulta_reservas.all(
+    id_laboratorio, fin_semana, inicio_semana
+  );
+
+  res.json({
+    laboratorio: laboratorio_encontrado,
+    horarios: horarios_obtenidos,
+    bloqueos: bloqueos_obtenidos,
+    reservas: reservas_obtenidas,
+  });
+});
+
 
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
