@@ -371,3 +371,15 @@ dialog h2 {
   background-color: var(--color-franja-cerrada);
   color: var(--texto-franja-cerrada);
 }
+
+.formulario-disponibilidad {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.estado-disponibilidad {
+  display: inline-block;
+  padding: 8px;
+  border-radius: 6px;
+  font-weight: bold;
+}

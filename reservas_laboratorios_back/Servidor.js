@@ -2006,6 +2006,228 @@ app.get("/reservas/obtener_calendario_semanal", verificar_es_administrador, (req
   });
 });
 
+app.post("/reservas/consultar_disponibilidad", verificar_es_administrador, (req, res) => {
+  const id_laboratorio = req.body.lab_id;
+  const fecha = req.body.fecha;
+  const hora_inicio = req.body.inicio;
+  const hora_fin = req.body.fin;
+
+  if (!Number.isInteger(id_laboratorio) ||
+      typeof fecha !== "string" ||
+      typeof hora_inicio !== "string" ||
+      typeof hora_fin !== "string") {
+    return res.status(400).json({
+      mensaje: "Ingrese correctamente todos los campos",
+    });
+  }
+
+  const formato_fecha = /^\d{4}-\d{2}-\d{2}$/;
+  const formato_hora = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+  if (!formato_fecha.test(fecha) ||
+      !formato_hora.test(hora_inicio) ||
+      !formato_hora.test(hora_fin)) {
+    return res.status(400).json({
+      mensaje: "Ingrese fechas y horas válidas",
+    });
+  }
+
+  const fecha_seleccionada = new Date(fecha + "T00:00:00Z");
+
+  if (isNaN(fecha_seleccionada.getTime()) ||
+      fecha_seleccionada.toISOString().slice(0, 10) !== fecha) {
+    return res.status(400).json({
+      mensaje: "La fecha seleccionada no es válida",
+    });
+  }
+
+  if (hora_inicio >= hora_fin) {
+    return res.status(400).json({
+      mensaje: "La hora de inicio debe ser menor a la hora de finalización",
+    });
+  }
+
+  const fecha_actual = new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/Guayaquil",
+  });
+
+  if (fecha <= fecha_actual) {
+    return res.status(400).json({
+      mensaje: "Seleccione una fecha a partir del día de mañana",
+    });
+  }
+
+  let dia_semana = fecha_seleccionada.getUTCDay();
+
+  if (dia_semana === 0) {
+    dia_semana = 7;
+  }
+
+  const inicio_consulta = fecha + " " + hora_inicio + ":00";
+  const fin_consulta = fecha + " " + hora_fin + ":00";
+
+  const consulta_laboratorio = db.prepare(`
+    SELECT lab_id, lab_nombre, lab_capacidad, lab_estado
+    FROM LABORATORIOS
+    WHERE lab_id = ?
+  `);
+
+  const laboratorio_encontrado = consulta_laboratorio.get(id_laboratorio);
+
+  if (!laboratorio_encontrado) {
+    return res.status(404).json({
+      mensaje: "El laboratorio no existe",
+    });
+  }
+
+  const consulta_horario = db.prepare(`
+    SELECT hor_id
+    FROM HORARIOS
+    WHERE lab_id = ?
+      AND hor_dia = ?
+      AND time(hor_inicio) <= time(?)
+      AND time(hor_fin) >= time(?)
+  `);
+
+  const horario_encontrado = consulta_horario.get(
+    id_laboratorio,
+    dia_semana,
+    hora_inicio,
+    hora_fin
+  );
+
+  const consulta_bloqueo = db.prepare(`
+    SELECT blo_id, blo_motivo
+    FROM BLOQUEOS
+    WHERE lab_id = ?
+      AND datetime(blo_inicio) < datetime(?)
+      AND datetime(blo_fin) > datetime(?)
+  `);
+
+  const bloqueo_encontrado = consulta_bloqueo.get(
+    id_laboratorio,
+    fin_consulta,
+    inicio_consulta
+  );
+
+  const consulta_reserva_laboratorio = db.prepare(`
+    SELECT res_id
+    FROM RESERVAS
+    WHERE lab_id = ?
+      AND res_tipo = 'L'
+      AND res_estado = 'Aprobada'
+      AND datetime(res_inicio) < datetime(?)
+      AND datetime(res_fin) > datetime(?)
+  `);
+
+  const reserva_laboratorio = consulta_reserva_laboratorio.get(
+    id_laboratorio,
+    fin_consulta,
+    inicio_consulta
+  );
+
+  const consulta_equipos = db.prepare(`
+    SELECT equ_id, equ_codigo, equ_tipo, equ_estado
+    FROM EQUIPOS
+    WHERE lab_id = ?
+    ORDER BY equ_id
+  `);
+
+  const equipos_obtenidos = consulta_equipos.all(id_laboratorio);
+
+  const consulta_reservas_equipos = db.prepare(`
+    SELECT equ_id
+    FROM RESERVAS
+    WHERE lab_id = ?
+      AND res_tipo = 'E'
+      AND res_estado IN ('Pendiente', 'Aprobada')
+      AND datetime(res_inicio) < datetime(?)
+      AND datetime(res_fin) > datetime(?)
+  `);
+
+  const reservas_equipos = consulta_reservas_equipos.all(
+    id_laboratorio,
+    fin_consulta,
+    inicio_consulta
+  );
+
+  let mensaje_disponibilidad = "Laboratorio disponible";
+  let laboratorio_disponible = true;
+
+  if (laboratorio_encontrado.lab_estado !== "Disponible") {
+    laboratorio_disponible = false;
+    mensaje_disponibilidad = "El laboratorio se encuentra en mantenimiento";
+  } else if (!horario_encontrado) {
+    laboratorio_disponible = false;
+    mensaje_disponibilidad = "Fuera del horario de atención";
+  } else if (bloqueo_encontrado) {
+    laboratorio_disponible = false;
+    mensaje_disponibilidad = "Laboratorio bloqueado: " + bloqueo_encontrado.blo_motivo;
+  } else if (reserva_laboratorio) {
+    laboratorio_disponible = false;
+    mensaje_disponibilidad = "Existe una reserva de laboratorio completo";
+  }
+
+  let cantidad_operativos = 0;
+  let cantidad_disponibles = 0;
+
+  for (const equipo of equipos_obtenidos) {
+    let equipo_reservado = false;
+
+    for (const reserva of reservas_equipos) {
+      if (reserva.equ_id === equipo.equ_id) {
+        equipo_reservado = true;
+        break;
+      }
+    }
+
+    if (equipo.equ_estado === "Operativo") {
+      cantidad_operativos++;
+    }
+
+    if (equipo.equ_estado !== "Operativo") {
+      equipo.disponibilidad = equipo.equ_estado;
+    } else if (equipo_reservado) {
+      equipo.disponibilidad = "Reservado";
+    } else if (!laboratorio_disponible) {
+      equipo.disponibilidad = "No disponible";
+    } else {
+      equipo.disponibilidad = "Disponible";
+      cantidad_disponibles++;
+    }
+  }
+
+  let cupos_restantes =
+    laboratorio_encontrado.lab_capacidad - reservas_equipos.length;
+
+  if (cupos_restantes < 0 || !laboratorio_disponible) {
+    cupos_restantes = 0;
+  }
+
+  const cantidad_reservable = Math.min(
+    cantidad_disponibles,
+    cupos_restantes
+  );
+
+  const laboratorio_completo_disponible =
+    laboratorio_disponible && reservas_equipos.length === 0;
+
+  res.json({
+    laboratorio: laboratorio_encontrado,
+    mensaje: mensaje_disponibilidad,
+    laboratorio_disponible: laboratorio_disponible,
+    laboratorio_completo_disponible: laboratorio_completo_disponible,
+    cantidad_equipos: equipos_obtenidos.length,
+    cantidad_operativos: cantidad_operativos,
+    cantidad_disponibles: cantidad_disponibles,
+    cupos_restantes: cupos_restantes,
+    cantidad_reservable: cantidad_reservable,
+    equipos: equipos_obtenidos,
+  });
+});
+
+
+
 
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);

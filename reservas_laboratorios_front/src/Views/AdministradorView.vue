@@ -57,6 +57,10 @@ async function cerrar_sesion() {
         Ver calendario semanal
       </button>
 
+      <button type="button" @click="router.push('/admin/disponibilidad')">
+        Consultar disponibilidad
+      </button>
+
       <button type="button" @click="router.push('/notificaciones')">Ver Notificaciones</button>
     </section>
   </main>

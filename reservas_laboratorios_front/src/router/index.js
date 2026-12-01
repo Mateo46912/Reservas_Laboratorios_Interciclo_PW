@@ -14,6 +14,7 @@ import Adm_Est_Doc_NotificacionesView from '../Views/Adm_Est_Doc_NotificacionesV
 import Adm_HorariosView from '../Views/Adm_HorariosView.vue'
 import Adm_BloqueosView from '../Views/Adm_BloqueosView.vue'
 import Adm_CalendarioView from '../Views/Adm_CalendarioView.vue'
+import Adm_DisponibilidadView from '../Views/Adm_DisponibilidadView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -82,6 +83,12 @@ const router = createRouter({
     {
       path: '/admin/calendario',
       component: Adm_CalendarioView,
+      meta: { rol: 'A' },
+    },
+
+    {
+      path: '/admin/disponibilidad',
+      component: Adm_DisponibilidadView,
       meta: { rol: 'A' },
     },
 
