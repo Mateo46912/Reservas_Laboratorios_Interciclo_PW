@@ -3012,6 +3012,305 @@ finalizar_reservas();
 
 setInterval(finalizar_reservas, 60000);
 
+function validar_fechas_reporte(fecha_inicio, fecha_fin) {
+  const formato_fecha = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (typeof fecha_inicio !== "string" ||
+      typeof fecha_fin !== "string" ||
+      !formato_fecha.test(fecha_inicio) ||
+      !formato_fecha.test(fecha_fin)) {
+    return false;
+  }
+
+  const inicio = new Date(fecha_inicio + "T00:00:00Z");
+  const fin = new Date(fecha_fin + "T00:00:00Z");
+
+  if (isNaN(inicio.getTime()) || isNaN(fin.getTime())) {
+    return false;
+  }
+
+  if (inicio.toISOString().slice(0, 10) !== fecha_inicio ||
+      fin.toISOString().slice(0, 10) !== fecha_fin ||
+      inicio > fin) {
+    return false;
+  }
+
+  const cantidad_dias =
+    (fin.getTime() - inicio.getTime()) / 86400000 + 1;
+
+  if (cantidad_dias > 366) {
+    return false;
+  }
+
+  return true;
+}
+
+function calcular_ocupacion_laboratorio(
+  horarios,
+  bloqueos,
+  reservas,
+  fecha_inicio,
+  fecha_fin
+) {
+  let minutos_disponibles = 0;
+  let minutos_ocupados = 0;
+
+  const fecha = new Date(fecha_inicio + "T00:00:00Z");
+  const ultima_fecha = new Date(fecha_fin + "T00:00:00Z");
+
+  while (fecha <= ultima_fecha) {
+    const fecha_dia = fecha.toISOString().slice(0, 10);
+    const dia_semana = fecha.getUTCDay() || 7;
+
+    for (const horario of horarios) {
+      if (horario.hor_dia !== dia_semana) {
+        continue;
+      }
+
+      const inicio_horario = new Date(
+        fecha_dia + "T" + horario.hor_inicio.slice(0, 5) + ":00Z"
+      );
+
+      const fin_horario = new Date(
+        fecha_dia + "T" + horario.hor_fin.slice(0, 5) + ":00Z"
+      );
+
+      for (
+        let momento = inicio_horario.getTime();
+        momento < fin_horario.getTime();
+        momento += 60000
+      ) {
+        const fecha_momento = new Date(momento)
+          .toISOString()
+          .slice(0, 19)
+          .replace("T", " ");
+
+        let esta_bloqueado = false;
+        let esta_ocupado = false;
+
+        for (const bloqueo of bloqueos) {
+          if (bloqueo.blo_inicio <= fecha_momento &&
+              bloqueo.blo_fin > fecha_momento) {
+            esta_bloqueado = true;
+            break;
+          }
+        }
+
+        if (esta_bloqueado) {
+          continue;
+        }
+
+        minutos_disponibles++;
+
+        for (const reserva of reservas) {
+          if (reserva.res_inicio <= fecha_momento &&
+              reserva.res_fin > fecha_momento) {
+            esta_ocupado = true;
+            break;
+          }
+        }
+
+        if (esta_ocupado) {
+          minutos_ocupados++;
+        }
+      }
+    }
+
+    fecha.setUTCDate(fecha.getUTCDate() + 1);
+  }
+
+  let porcentaje_ocupacion = 0;
+
+  if (minutos_disponibles > 0) {
+    porcentaje_ocupacion =
+      (minutos_ocupados / minutos_disponibles) * 100;
+  }
+
+  return {
+    horas_disponibles: Number((minutos_disponibles / 60).toFixed(2)),
+    horas_ocupadas: Number((minutos_ocupados / 60).toFixed(2)),
+    horas_libres: Number(
+      ((minutos_disponibles - minutos_ocupados) / 60).toFixed(2)
+    ),
+    porcentaje_ocupacion: Number(porcentaje_ocupacion.toFixed(2)),
+  };
+}
+
+app.get("/reservas/obtener_reporte_ocupacion", verificar_es_administrador, (req, res) => {
+  const fecha_inicio = req.query.inicio;
+  const fecha_fin = req.query.fin;
+
+  if (!validar_fechas_reporte(fecha_inicio, fecha_fin)) {
+    return res.status(400).json({
+      mensaje: "Seleccione un periodo válido de máximo 366 días",
+    });
+  }
+
+  finalizar_reservas();
+
+  const inicio_consulta = fecha_inicio + " 00:00:00";
+
+  const fecha_siguiente = new Date(fecha_fin + "T00:00:00Z");
+  fecha_siguiente.setUTCDate(fecha_siguiente.getUTCDate() + 1);
+
+  const fin_consulta =
+    fecha_siguiente.toISOString().slice(0, 10) + " 00:00:00";
+
+  const consulta_laboratorios = db.prepare(`
+    SELECT lab_id, lab_nombre, lab_capacidad
+    FROM LABORATORIOS
+    ORDER BY lab_nombre
+  `);
+
+  const laboratorios_obtenidos = consulta_laboratorios.all();
+
+  const consulta_horarios = db.prepare(`
+    SELECT hor_dia, hor_inicio, hor_fin
+    FROM HORARIOS
+    WHERE lab_id = ?
+    ORDER BY hor_dia, hor_inicio
+  `);
+
+  const consulta_bloqueos = db.prepare(`
+    SELECT datetime(blo_inicio) AS blo_inicio,
+           datetime(blo_fin) AS blo_fin
+    FROM BLOQUEOS
+    WHERE lab_id = ?
+      AND datetime(blo_inicio) < datetime(?)
+      AND datetime(blo_fin) > datetime(?)
+  `);
+
+  const consulta_reservas = db.prepare(`
+    SELECT res_id, res_tipo,
+           datetime(res_inicio) AS res_inicio,
+           datetime(res_fin) AS res_fin
+    FROM RESERVAS
+    WHERE lab_id = ?
+      AND res_estado IN ('Aprobada', 'Finalizada')
+      AND datetime(res_inicio) < datetime(?)
+      AND datetime(res_fin) > datetime(?)
+  `);
+
+  const reporte_ocupacion = [];
+
+  for (const laboratorio of laboratorios_obtenidos) {
+    const horarios_obtenidos = consulta_horarios.all(
+      laboratorio.lab_id
+    );
+
+    const bloqueos_obtenidos = consulta_bloqueos.all(
+      laboratorio.lab_id,
+      fin_consulta,
+      inicio_consulta
+    );
+
+    const reservas_obtenidas = consulta_reservas.all(
+      laboratorio.lab_id,
+      fin_consulta,
+      inicio_consulta
+    );
+
+    let reservas_equipos = 0;
+    let reservas_laboratorio = 0;
+
+    for (const reserva of reservas_obtenidas) {
+      if (reserva.res_tipo === "E") {
+        reservas_equipos++;
+      } else if (reserva.res_tipo === "L") {
+        reservas_laboratorio++;
+      }
+    }
+
+    const ocupacion = calcular_ocupacion_laboratorio(
+      horarios_obtenidos,
+      bloqueos_obtenidos,
+      reservas_obtenidas,
+      fecha_inicio,
+      fecha_fin
+    );
+
+    reporte_ocupacion.push({
+      lab_id: laboratorio.lab_id,
+      lab_nombre: laboratorio.lab_nombre,
+      lab_capacidad: laboratorio.lab_capacidad,
+      reservas_equipos: reservas_equipos,
+      reservas_laboratorio: reservas_laboratorio,
+      total_reservas: reservas_obtenidas.length,
+      horas_disponibles: ocupacion.horas_disponibles,
+      horas_ocupadas: ocupacion.horas_ocupadas,
+      horas_libres: ocupacion.horas_libres,
+      porcentaje_ocupacion: ocupacion.porcentaje_ocupacion,
+    });
+  }
+
+  res.json(reporte_ocupacion);
+});
+
+app.get("/reservas/obtener_reporte_incidencias", verificar_es_administrador, (req, res) => {
+  const fecha_inicio = req.query.inicio;
+  const fecha_fin = req.query.fin;
+
+  if (!validar_fechas_reporte(fecha_inicio, fecha_fin)) {
+    return res.status(400).json({
+      mensaje: "Seleccione un periodo válido de máximo 366 días",
+    });
+  }
+
+  const consulta_incidencias = db.prepare(`
+    SELECT EQUIPOS.equ_id,
+           EQUIPOS.equ_codigo,
+           EQUIPOS.equ_tipo,
+           EQUIPOS.equ_estado,
+           LABORATORIOS.lab_nombre,
+
+           COUNT(INCIDENCIAS.inc_id) AS total_incidencias,
+
+           SUM(
+             CASE WHEN inc_estado = 'Pendiente'
+             THEN 1 ELSE 0 END
+           ) AS incidencias_pendientes,
+
+           SUM(
+             CASE WHEN inc_estado = 'En revisión'
+             THEN 1 ELSE 0 END
+           ) AS incidencias_revision,
+
+           SUM(
+             CASE WHEN inc_estado = 'Resuelta'
+             THEN 1 ELSE 0 END
+           ) AS incidencias_resueltas
+
+    FROM EQUIPOS
+
+    INNER JOIN LABORATORIOS
+    ON EQUIPOS.lab_id = LABORATORIOS.lab_id
+
+    INNER JOIN INCIDENCIAS
+    ON EQUIPOS.equ_id = INCIDENCIAS.equ_id
+
+    WHERE date(INCIDENCIAS.inc_fecha, '-5 hours')
+          BETWEEN ? AND ?
+
+    GROUP BY EQUIPOS.equ_id,
+             EQUIPOS.equ_codigo,
+             EQUIPOS.equ_tipo,
+             EQUIPOS.equ_estado,
+             LABORATORIOS.lab_nombre
+
+    ORDER BY total_incidencias DESC,
+             EQUIPOS.equ_codigo ASC
+  `);
+
+  const reporte_incidencias = consulta_incidencias.all(
+    fecha_inicio,
+    fecha_fin
+  );
+
+  res.json(reporte_incidencias);
+});
+
+
+
 app.listen(3000, () => {
   console.log(`Se esta ejecutando el server en http://localhost:3000`);
 });

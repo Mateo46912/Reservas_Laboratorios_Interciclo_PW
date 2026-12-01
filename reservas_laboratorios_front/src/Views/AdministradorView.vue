@@ -65,6 +65,10 @@ async function cerrar_sesion() {
         Gestionar solicitudes docentes
       </button>
 
+      <button type="button" @click="router.push('/admin/reportes')">
+        Ver reportes y estadísticas
+      </button>
+
       <button type="button" @click="router.push('/notificaciones')">Ver Notificaciones</button>
     </section>
   </main>
