@@ -321,7 +321,7 @@ async function eliminar_bloqueo() {
 </dialog>
 
 <dialog id="dialog_actualizar_bloqueo" aria-labelledby="titulo_actualizar_bloqueo">
-  <h2 id="titulo_actualizar_bloqueo">Actualizar bloqueo</h2>
+  <h2 id="titulo_actualizar_bloqueo">Actualizar  bloqueo</h2>
 
   <p v-if="mensaje_error_actualizar" class="mensaje-error">
     {{ mensaje_error_actualizar }}
