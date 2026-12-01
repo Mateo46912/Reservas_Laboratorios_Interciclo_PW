@@ -2481,6 +2481,303 @@ app.post("/reservas/crear_reserva_laboratorio", verificar_sesion_valida, (req, r
   }
 });
 
+app.get("/reservas/obtener_solicitudes_docentes", verificar_es_administrador, (req, res) => {
+  const consulta_solicitudes = db.prepare(`
+    SELECT RESERVAS.res_id, RESERVAS.usu_id,
+           usu_nombre, usu_correo, lab_nombre,
+           res_inicio, res_fin, res_asignatura,
+           res_motivo, res_estado, res_mensaje
+    FROM RESERVAS
+    INNER JOIN USUARIOS
+    ON RESERVAS.usu_id = USUARIOS.usu_id
+    INNER JOIN LABORATORIOS
+    ON RESERVAS.lab_id = LABORATORIOS.lab_id
+    WHERE res_tipo = 'L'
+      AND usu_rol = 'D'
+    ORDER BY
+      CASE WHEN res_estado = 'Pendiente' THEN 0 ELSE 1 END,
+      res_inicio
+  `);
+
+  const solicitudes_obtenidas = consulta_solicitudes.all();
+
+  res.json(solicitudes_obtenidas);
+});
+
+app.put("/reservas/aprobar_reserva_laboratorio", verificar_es_administrador, (req, res) => {
+  const id_reserva = req.body.id;
+  const mensaje_administrador = req.body.mensaje;
+
+  if (!Number.isInteger(id_reserva) ||
+      typeof mensaje_administrador !== "string" ||
+      mensaje_administrador.trim() === "") {
+    return res.status(400).json({
+      mensaje: "Seleccione una reserva e ingrese un mensaje",
+    });
+  }
+
+  const consulta_reserva = db.prepare(`
+    SELECT RESERVAS.*, lab_nombre, lab_estado
+    FROM RESERVAS
+    INNER JOIN LABORATORIOS
+    ON RESERVAS.lab_id = LABORATORIOS.lab_id
+    INNER JOIN USUARIOS
+    ON RESERVAS.usu_id = USUARIOS.usu_id
+    WHERE res_id = ?
+      AND res_tipo = 'L'
+      AND usu_rol = 'D'
+  `);
+
+  const reserva_encontrada = consulta_reserva.get(id_reserva);
+
+  if (!reserva_encontrada) {
+    return res.status(404).json({
+      mensaje: "No se encontró la solicitud de reserva",
+    });
+  }
+
+  if (reserva_encontrada.res_estado !== "Pendiente") {
+    return res.status(409).json({
+      mensaje: "La solicitud ya no se encuentra pendiente",
+    });
+  }
+
+  const fecha_actual = new Date().toLocaleString("sv-SE", {
+    timeZone: "America/Guayaquil",
+  });
+
+  if (reserva_encontrada.res_inicio <= fecha_actual) {
+    return res.status(409).json({
+      mensaje: "No se puede aprobar una reserva que ya inició",
+    });
+  }
+
+  if (reserva_encontrada.lab_estado !== "Disponible") {
+    return res.status(409).json({
+      mensaje: "El laboratorio no está disponible",
+    });
+  }
+
+  const fecha_reserva = reserva_encontrada.res_inicio.slice(0, 10);
+  const hora_inicio = reserva_encontrada.res_inicio.slice(11, 16);
+  const hora_fin = reserva_encontrada.res_fin.slice(11, 16);
+
+  const fecha_comprobacion = new Date(fecha_reserva + "T00:00:00Z");
+  const dia_semana = fecha_comprobacion.getUTCDay() || 7;
+
+  const consulta_horario = db.prepare(`
+    SELECT hor_id
+    FROM HORARIOS
+    WHERE lab_id = ?
+      AND hor_dia = ?
+      AND time(hor_inicio) <= time(?)
+      AND time(hor_fin) >= time(?)
+  `);
+
+  const horario_encontrado = consulta_horario.get(
+    reserva_encontrada.lab_id,
+    dia_semana,
+    hora_inicio,
+    hora_fin
+  );
+
+  if (!horario_encontrado) {
+    return res.status(409).json({
+      mensaje: "La reserva está fuera del horario de atención",
+    });
+  }
+
+  const consulta_bloqueo = db.prepare(`
+    SELECT blo_id
+    FROM BLOQUEOS
+    WHERE lab_id = ?
+      AND datetime(blo_inicio) < datetime(?)
+      AND datetime(blo_fin) > datetime(?)
+  `);
+
+  const bloqueo_encontrado = consulta_bloqueo.get(
+    reserva_encontrada.lab_id,
+    reserva_encontrada.res_fin,
+    reserva_encontrada.res_inicio
+  );
+
+  if (bloqueo_encontrado) {
+    return res.status(409).json({
+      mensaje: "El laboratorio está bloqueado durante el horario solicitado",
+    });
+  }
+
+  const consulta_conflictos = db.prepare(`
+    SELECT res_id
+    FROM RESERVAS
+    WHERE lab_id = ?
+      AND res_id != ?
+      AND (
+        (res_tipo = 'L' AND res_estado = 'Aprobada')
+        OR
+        (res_tipo = 'E' AND res_estado IN ('Pendiente', 'Aprobada'))
+      )
+      AND datetime(res_inicio) < datetime(?)
+      AND datetime(res_fin) > datetime(?)
+  `);
+
+  const conflicto_encontrado = consulta_conflictos.get(
+    reserva_encontrada.lab_id,
+    id_reserva,
+    reserva_encontrada.res_fin,
+    reserva_encontrada.res_inicio
+  );
+
+  if (conflicto_encontrado) {
+    return res.status(409).json({
+      mensaje: "Existen reservas que coinciden con el horario solicitado",
+    });
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE RESERVAS
+    SET res_estado = 'Aprobada',
+        res_mensaje = ?
+    WHERE res_id = ?
+      AND res_estado = 'Pendiente'
+  `);
+
+  const crear_notificacion = db.prepare(`
+    INSERT INTO NOTIFICACIONES
+    (usu_id, res_id, not_mensaje, not_tipo)
+    VALUES (?, ?, ?, 'Reserva')
+  `);
+
+  const aprobar_reserva = db.transaction(() => {
+    const resultado = consulta_actualizar.run(
+      mensaje_administrador.trim(),
+      id_reserva
+    );
+
+    if (resultado.changes === 0) {
+      return false;
+    }
+
+    crear_notificacion.run(
+      reserva_encontrada.usu_id,
+      id_reserva,
+      "Su reserva del laboratorio " +
+        reserva_encontrada.lab_nombre +
+        " fue aprobada. Mensaje del administrador: " +
+        mensaje_administrador.trim()
+    );
+
+    return true;
+  });
+
+  try {
+    if (!aprobar_reserva()) {
+      return res.status(409).json({
+        mensaje: "La solicitud ya no se encuentra pendiente",
+      });
+    }
+
+    res.json({
+      mensaje: "Reserva aprobada correctamente",
+    });
+  } catch (error) {
+    res.status(500).json({
+      mensaje: "No se pudo aprobar la reserva",
+    });
+  }
+});
+
+app.put("/reservas/rechazar_reserva_laboratorio", verificar_es_administrador, (req, res) => {
+  const id_reserva = req.body.id;
+  const mensaje_administrador = req.body.mensaje;
+
+  if (!Number.isInteger(id_reserva) ||
+      typeof mensaje_administrador !== "string" ||
+      mensaje_administrador.trim() === "") {
+    return res.status(400).json({
+      mensaje: "Seleccione una reserva e ingrese el motivo del rechazo",
+    });
+  }
+
+  const consulta_reserva = db.prepare(`
+    SELECT res_id, RESERVAS.usu_id,
+           res_estado, lab_nombre
+    FROM RESERVAS
+    INNER JOIN LABORATORIOS
+    ON RESERVAS.lab_id = LABORATORIOS.lab_id
+    INNER JOIN USUARIOS
+    ON RESERVAS.usu_id = USUARIOS.usu_id
+    WHERE res_id = ?
+      AND res_tipo = 'L'
+      AND usu_rol = 'D'
+  `);
+
+  const reserva_encontrada = consulta_reserva.get(id_reserva);
+
+  if (!reserva_encontrada) {
+    return res.status(404).json({
+      mensaje: "No se encontró la solicitud de reserva",
+    });
+  }
+
+  if (reserva_encontrada.res_estado !== "Pendiente") {
+    return res.status(409).json({
+      mensaje: "La solicitud ya no se encuentra pendiente",
+    });
+  }
+
+  const consulta_actualizar = db.prepare(`
+    UPDATE RESERVAS
+    SET res_estado = 'Rechazada',
+        res_mensaje = ?
+    WHERE res_id = ?
+      AND res_estado = 'Pendiente'
+  `);
+
+  const crear_notificacion = db.prepare(`
+    INSERT INTO NOTIFICACIONES
+    (usu_id, res_id, not_mensaje, not_tipo)
+    VALUES (?, ?, ?, 'Reserva')
+  `);
+
+  const rechazar_reserva = db.transaction(() => {
+    const resultado = consulta_actualizar.run(
+      mensaje_administrador.trim(),
+      id_reserva
+    );
+
+    if (resultado.changes === 0) {
+      return false;
+    }
+
+    crear_notificacion.run(
+      reserva_encontrada.usu_id,
+      id_reserva,
+      "Su reserva del laboratorio " +
+        reserva_encontrada.lab_nombre +
+        " fue rechazada. Motivo: " +
+        mensaje_administrador.trim()
+    );
+
+    return true;
+  });
+
+  try {
+    if (!rechazar_reserva()) {
+      return res.status(409).json({
+        mensaje: "La solicitud ya no se encuentra pendiente",
+      });
+    }
+
+    res.json({
+      mensaje: "Reserva rechazada correctamente",
+    });
+  } catch (error) {
+    res.status(500).json({
+      mensaje: "No se pudo rechazar la reserva",
+    });
+  }
+});
 
 
 
