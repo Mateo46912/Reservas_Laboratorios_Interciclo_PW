@@ -75,18 +75,25 @@ async function reportar_incidencia() {
 </script>
 
 <template>
-  <h1>Vista del Estudiante</h1>
+  <main>
+    <header>
+      <h1>Panel del Estudiante</h1>
+      <button type="button" @click="cerrar_sesion">Cerrar sesión</button>
+    </header>
 
-  <button type="button" @click="cerrar_sesion">Cerrar sesión</button>
+    <section>
+      <h2>Opciones del Estudiante</h2>
 
-  <button type="button" @click="abrir_formulario_incidencia">Reportar incidencia</button>
+      <button type="button" @click="abrir_formulario_incidencia">Reportar incidencia</button>
 
-  <button type="button" @click="router.push('/estudiante/reservas')">Reservar equipo</button>
+      <button type="button" @click="router.push('/estudiante/reservas')">Reservar equipo</button>
 
-  <button type="button" @click="router.push('/estudiante/historial')">Mis reservas</button>
+      <button type="button" @click="router.push('/estudiante/historial')">Mis reservas</button>
 
-  <button type="button" @click="router.push('/notificaciones')">Ver Notificaciones</button>
-
+      <button type="button" @click="router.push('/notificaciones')">Ver Notificaciones</button>
+    </section>
+  </main>
+  
   <dialog id="dialog_reportar_incidencia" aria-labelledby="titulo_reportar_incidencia">
     <h2 id="titulo_reportar_incidencia">Reportar incidencia</h2>
 

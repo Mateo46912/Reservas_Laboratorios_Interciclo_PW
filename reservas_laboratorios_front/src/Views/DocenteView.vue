@@ -75,22 +75,27 @@ async function reportar_incidencia() {
 </script>
 
 <template>
-  <h1>Vista del Docente</h1>
+  <main>
+    <header>
+      <h1>Panel del Docente</h1>
+      <button type="button" @click="cerrar_sesion">Cerrar sesión</button>
+    </header>
 
-  <button type="button" @click="cerrar_sesion">Cerrar sesión</button>
+    <section>
+      <h2>Opciones del Docente</h2>
 
-  <button type="button" @click="abrir_formulario_incidencia">Reportar incidencia</button>
+      <button type="button" @click="abrir_formulario_incidencia">Reportar incidencia</button>
 
-  <button type="button" @click="router.push('/docente/reservas')">
-    Reservar laboratorios
-  </button>
+      <button type="button" @click="router.push('/docente/reservas')">Reservar laboratorios</button>
 
-  <button type="button" @click="router.push('/docente/historial')">
-    Historial de reservas
-  </button>
+      <button type="button" @click="router.push('/docente/historial')">
+        Historial de reservas
+      </button>
 
-  <button type="button" @click="router.push('/notificaciones')"> Ver Notificaciones</button>
-
+      <button type="button" @click="router.push('/notificaciones')">Ver Notificaciones</button>
+    </section>
+  </main>
+  
   <dialog id="dialog_reportar_incidencia" aria-labelledby="titulo_reportar_incidencia">
     <h2 id="titulo_reportar_incidencia">Reportar incidencia</h2>
 
@@ -102,7 +107,12 @@ async function reportar_incidencia() {
 
     <form @submit.prevent="reportar_incidencia">
       <label for="codigo_equipo_incidencia">Código del equipo</label>
-      <input id="codigo_equipo_incidencia" type="text" v-model="codigo_equipo_incidencia" required />
+      <input
+        id="codigo_equipo_incidencia"
+        type="text"
+        v-model="codigo_equipo_incidencia"
+        required
+      />
 
       <label for="descripcion_incidencia">Descripción del problema</label>
       <textarea id="descripcion_incidencia" v-model="descripcion_incidencia" required></textarea>

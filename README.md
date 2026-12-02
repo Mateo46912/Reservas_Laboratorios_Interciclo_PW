@@ -1,4 +1,4 @@
-# Sistema de Reservas de Laboratorios
+# Sistema para Gestionar Reservas de Laboratorios
 
 Se desarrolló una aplicacion web para la gestion de reservas de laboratorios y equipos para la carrera de Computación en la Universidad Politécnica Salesiana. El sistema cuenta con tres tipos de usuarios: Administrador, Docente y Estudiante.
 
