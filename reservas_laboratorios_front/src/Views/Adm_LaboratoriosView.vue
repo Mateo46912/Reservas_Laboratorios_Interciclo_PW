@@ -28,6 +28,12 @@ const mensaje_error_actualizar = ref('')
 const laboratorio_seleccionado_eliminar = ref(null)
 const mensaje_error_eliminar = ref('')
 
+const fotos_laboratorios = import.meta.glob('../assets/fotos/*', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+})
+
 function abrir_formulario_crear() {
   mensaje_error_crear.value = ''
 
@@ -91,6 +97,12 @@ async function obtener_laboratorios() {
   } catch (error) {
     mensaje_error.value = 'No se pudo conectar con el servidor para obtener los laboratorios'
   }
+}
+
+function obtener_foto_laboratorio(foto) {
+  const ruta_foto = '../assets/fotos/' + foto
+
+  return fotos_laboratorios[ruta_foto] || foto
 }
 
 onMounted(() => {
@@ -243,7 +255,15 @@ async function eliminar_laboratorio() {
             <td>{{ laboratorio.lab_ubicacion }}</td>
             <td>{{ laboratorio.lab_capacidad }}</td>
             <td>{{ laboratorio.lab_software }}</td>
-            <td>{{ laboratorio.lab_foto }}</td>
+            <td>
+              <img
+                v-if="laboratorio.lab_foto && laboratorio.lab_foto !== 'pendiente'"
+                :src="obtener_foto_laboratorio(laboratorio.lab_foto)"
+                :alt="laboratorio.lab_nombre"
+                class="foto-laboratorio"
+              />
+              <span v-else>Sin fotografía</span>
+            </td>
             <td>{{ laboratorio.lab_estado }}</td>
             <td>
               <button type="button" @click="abrir_formulario_actualizar(laboratorio)">

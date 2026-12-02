@@ -1077,19 +1077,13 @@ app.post("/reservas/crear_reserva_equipo", verificar_sesion_valida, (req, res) =
     });
   }
 
-  const consulta_capacidad = db.prepare(`
-  SELECT COUNT(*) AS ocupados
-  FROM RESERVAS
-  WHERE lab_id = ?
-    AND res_tipo = 'E'
-    AND res_estado IN ('Pendiente', 'Aprobada')
-    AND res_inicio < ?
-    AND res_fin > ?
-`);
+  const resultado_capacidad = obtener_ocupacion_maxima(
+    equipo_encontrado.lab_id,
+    inicio_reserva,
+    fin_reserva
+  );
 
-  const resultado_capacidad = consulta_capacidad.get(equipo_encontrado.lab_id, fin_reserva, inicio_reserva);
-
-  if (resultado_capacidad.ocupados >= equipo_encontrado.lab_capacidad) {
+  if (resultado_capacidad >= equipo_encontrado.lab_capacidad) {
     return res.status(409).json({
       mensaje: "El laboratorio alcanzó su capacidad máxima en ese horario",
     });
@@ -1184,8 +1178,8 @@ app.post("/reservas/consultar_horarios_disponibles", verificar_sesion_valida, (r
   SELECT blo_inicio AS inicio, blo_fin AS fin
   FROM BLOQUEOS
   WHERE lab_id = ?
-    AND blo_inicio <= ?
-    AND blo_fin > ?
+    AND datetime(blo_inicio) < datetime(?)
+    AND datetime(blo_fin) > datetime(?)
 
   UNION ALL
 
@@ -2910,7 +2904,7 @@ app.put("/reservas/cancelar_reserva_docente", verificar_sesion_valida, (req, res
   }
 
   if (reserva_encontrada.res_estado !== "Pendiente" &&
-      reserva_encontrada.res_estado !== "Aprobada") {
+    reserva_encontrada.res_estado !== "Aprobada") {
     return res.status(409).json({
       mensaje: "Esta reserva no se puede cancelar",
     });
@@ -2970,7 +2964,7 @@ app.put("/reservas/cancelar_reserva_docente", verificar_sesion_valida, (req, res
     notificar_administradores.run(
       id_reserva,
       "El docente canceló una reserva del laboratorio " +
-        reserva_encontrada.lab_nombre
+      reserva_encontrada.lab_nombre
     );
 
     return true;
@@ -3016,9 +3010,9 @@ function validar_fechas_reporte(fecha_inicio, fecha_fin) {
   const formato_fecha = /^\d{4}-\d{2}-\d{2}$/;
 
   if (typeof fecha_inicio !== "string" ||
-      typeof fecha_fin !== "string" ||
-      !formato_fecha.test(fecha_inicio) ||
-      !formato_fecha.test(fecha_fin)) {
+    typeof fecha_fin !== "string" ||
+    !formato_fecha.test(fecha_inicio) ||
+    !formato_fecha.test(fecha_fin)) {
     return false;
   }
 
@@ -3030,8 +3024,8 @@ function validar_fechas_reporte(fecha_inicio, fecha_fin) {
   }
 
   if (inicio.toISOString().slice(0, 10) !== fecha_inicio ||
-      fin.toISOString().slice(0, 10) !== fecha_fin ||
-      inicio > fin) {
+    fin.toISOString().slice(0, 10) !== fecha_fin ||
+    inicio > fin) {
     return false;
   }
 
@@ -3090,7 +3084,7 @@ function calcular_ocupacion_laboratorio(
 
         for (const bloqueo of bloqueos) {
           if (bloqueo.blo_inicio <= fecha_momento &&
-              bloqueo.blo_fin > fecha_momento) {
+            bloqueo.blo_fin > fecha_momento) {
             esta_bloqueado = true;
             break;
           }
@@ -3104,7 +3098,7 @@ function calcular_ocupacion_laboratorio(
 
         for (const reserva of reservas) {
           if (reserva.res_inicio <= fecha_momento &&
-              reserva.res_fin > fecha_momento) {
+            reserva.res_fin > fecha_momento) {
             esta_ocupado = true;
             break;
           }

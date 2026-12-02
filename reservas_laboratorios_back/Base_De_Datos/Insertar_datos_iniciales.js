@@ -13,7 +13,7 @@ insert_labs_1.run(
   'UPS Cuenca - Campus El Vecino, edificio Cornelio Merchán',
   30,
   'Visual Studio Code, Python, Java',
-  'pendiente',
+  'laboratorio_1.png',
   'Disponible'
 )
 
@@ -29,7 +29,7 @@ insert_labs_2.run(
   'UPS Cuenca - Campus El Vecino, edificio Guillermo Mensi',
   25,
   'Packet Tracer, Wireshark, VirtualBox',
-  'pendiente',
+  'laboratorio_2.png',
   'Disponible'
 )
 
@@ -45,7 +45,7 @@ insert_labs_3.run(
   'UPS Cuenca - Campus El Vecino, edificio Mario Rizzini',
   20,
   'Oracle SQL Developer, MySQL, Node.js',
-  'pendiente',
+  'laboratorio_3.png',
   'Disponible'
 )
 
