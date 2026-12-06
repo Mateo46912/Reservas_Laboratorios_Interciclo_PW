@@ -441,6 +441,7 @@ En las siguientes tablas se presentan los Issues cerrados por cada integrante, j
 | #11 | Correcciones y mejoras de funcionalidades | Mateo Cordero | 27/11/2026 19:03 |
 | #12 | Diseño CSS responsive y mejoras de interfaz | Mateo Cordero | 27/11/2026 20:27 |
 | #19 | README con documentación e instalación | Mateo Cordero | 01/12/2026 16:40 |
+| #22 |	Elaboración del informe técnico final	| Mateo Cordero | 01/12/2026 22:23 |
 
 **Tabla 2. Tareas desarrolladas por Ariel Badillo.**
 
